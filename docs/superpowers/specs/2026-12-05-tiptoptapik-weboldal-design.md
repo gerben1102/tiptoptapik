@@ -142,7 +142,7 @@ Szabályok:
 **Fogadó cím:** *a fejlesztő javaslata* `tiptoptapik+galeria@gmail.com`. Ez Timi saját postafiókja egy Gmail-alcímmel, így nem kell új fiók. Ha kiderül, hogy Timi más fiókból szokott levelet küldeni, a feladólista bővíthető.
 
 ### 4.2 Árváltozás → Google-táblázat
-- Egy Google-táblázat, a 3.7 adataival feltöltve. Hogy melyik Google-fiókban, az a 9. pont első kérdésétől függ.
+- Egy Google-táblázat Timi Google-fiókjában (tiptoptapik@gmail.com), a 3.7 adataival feltöltve.
 - Oszlopok: Csoport, Tétel, Ár (szám), „-tól” (jelölőnégyzet).
 - A változás kb. 15 percen belül megjelenik az oldalon.
 
@@ -187,7 +187,13 @@ Timinek ezzel nem kell foglalkoznia. A fejlesztő törli a képet a GitHubon. A 
 - A deploy elindul minden `main`-re pusholáskor, és amikor a galéria- vagy az ár-frissítés commitol.
 
 ### 5.3 Automatizálás: egy Google Apps Script projekt Timi Google-fiókjában
-Egy szkript fut Timi Google-fiókjában (tiptoptapik@gmail.com), mert ez éri el a Gmailt és a táblázatot. Ingyenes, és nem kell hozzá szerver. A forráskód a repóban van (`apps-script/`), és onnan kerül át a Google-fiókba: kézzel bemásolva vagy `clasp`-pal.
+**A megrendelő döntése:** a szkript **Timi saját Google-fiókjában** fut (tiptoptapik@gmail.com). Külön fiók nem készül. Ingyenes, és nem kell hozzá szerver. A forráskód a repóban van (`apps-script/`), és onnan kerül át a Google-fiókba: kézzel bemásolva vagy `clasp`-pal.
+
+Ami ebből következik:
+- **Timi beleegyezése kell,** mert a szkript olvassa a postafiókját: csak a „Galéria” tárgyú leveleket dolgozza fel, de a Google engedélykérése teljes Gmail-hozzáférésről szól. Ezt a beállítási útmutatóban érthetően le kell írni.
+- **A beállítást a fejlesztő végzi, Timivel egyeztetve.** Egyszer be kell lépni Timi fiókjába, kétlépcsős azonosítással együtt. Itt kell létrehozni a táblázatot, a szkriptet, az időzítőket és az űrlap-végpontot, és jóváhagyni a Google engedélykérését.
+- A szkript csak a feltétlenül szükséges szolgáltatásokat használja: Gmail, Drive (ideiglenes fájlok), Táblázatok, külső kérések, levélküldés.
+- **Évenkénti tokencsere:** a finomhangolt GitHub-token legfeljebb egy évig érvényes. *A fejlesztő döntése:* a szkript a lejárat előtt 14 nappal emlékeztetőt küld a fejlesztőnek. A csere egy lépés a Script Properties-ben, Timi fiókjában. A token lejárati dátuma is a Script Properties-ben van tárolva.
 
 **Időzített futás, kb. 15 percenként:**
 1. **Galéria.**

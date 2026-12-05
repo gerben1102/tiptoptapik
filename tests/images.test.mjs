@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readFile, stat, readdir } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile, stat, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -47,11 +47,11 @@ test('processImage does not upscale small images', async (t) => {
 test('processUploads: one bad file does not stop others; gallery.json written once, idempotent', async (t) => {
   const root = await tmpRoot(t);
   const good = up('2024-05-01-good');
-  const bad = up('2024-05-02-bad');
-  const fakeFetch = async (url) => resp(png400, 'image/png')();
-  const badFetch = async () => { throw new Error('net'); };
-  const f = async (url, o) => (url === bad.url ? badFetch() : fakeFetch(url, o));
-  bad.url = 'https://bad.example.com/x';
+  const bad = up('2024-05-02-bad', { url: 'https://bad.example.com/x' });
+  const f = async (url) => {
+    if (url === bad.url) throw new Error('net');
+    return new Response(png400, { status: 200, headers: { 'content-type': 'image/png' } });
+  };
   const res = await processUploads([bad, good], { root, fetchImpl: f });
   assert.deepEqual(res.added, [good.id]);
   assert.equal(res.failed[0].id, bad.id);
@@ -120,12 +120,68 @@ test('HEIC: toProcessable + processImage on a real fixture', async (t) => {
   assert.deepEqual(after.sort(), before.sort());
 });
 
-test('toProcessable cleans up temp files on failure and passes non-HEIC through', async (t) => {
+test('toProcessable passes non-HEIC through', async () => {
   const buf = Buffer.from('x');
   assert.equal(await toProcessable(buf, 'image/jpeg'), buf);
+});
+
+test('toProcessable cleans up temp files on failure', async (t) => {
   if (!hasHeif) return t.skip('heif-convert not installed');
   const before = (await readdir(tmpdir())).filter((n) => n.startsWith('heic-'));
   await assert.rejects(toProcessable(Buffer.from('not a heic'), 'image/heic'));
   const after = (await readdir(tmpdir())).filter((n) => n.startsWith('heic-'));
   assert.deepEqual(after.sort(), before.sort());
 });
+
+test('processUploads: corrupt HEIC with heif-convert present is processing-failed', async (t) => {
+  if (!hasHeif) return t.skip('heif-convert not installed');
+  const root = await tmpRoot(t);
+  const res = await processUploads([up('2024-05-01-h', { mime: 'image/heic' })], { root, fetchImpl: resp('not a heic', 'image/heic') });
+  assert.equal(res.failed[0].reason, 'processing-failed');
+});
+
+test('processUploads: HEIC without heif-convert is heic-unsupported', async (t) => {
+  const root = await tmpRoot(t);
+  const empty = await tmpRoot(t);
+  const oldPath = process.env.PATH;
+  process.env.PATH = empty;
+  try {
+    const res = await processUploads([up('2024-05-01-h', { mime: 'image/heic' })], { root, fetchImpl: resp('x', 'image/heic') });
+    assert.equal(res.failed[0].reason, 'heic-unsupported');
+  } finally {
+    process.env.PATH = oldPath;
+  }
+});
+
+test('processUploads: SVG is not-image', async (t) => {
+  const root = await tmpRoot(t);
+  const res = await processUploads([up('2024-05-01-s')], { root, fetchImpl: resp(svg, 'image/svg+xml') });
+  assert.equal(res.failed[0].reason, 'not-image');
+});
+
+test('processUploads: duplicate id in one payload is processed once', async (t) => {
+  const root = await tmpRoot(t);
+  const res = await processUploads([up('2024-05-01-d'), up('2024-05-01-d')], { root, fetchImpl: resp(png400, 'image/png') });
+  assert.deepEqual(res, { added: ['2024-05-01-d'], failed: [] });
+});
+
+test('processUploads: fetch gets an abort signal; timeout maps to download-failed', async (t) => {
+  const root = await tmpRoot(t);
+  let sig;
+  const res = await processUploads([up('2024-05-01-t')], { root, fetchImpl: async (u, o) => { sig = o.signal; throw new DOMException('timeout', 'TimeoutError'); } });
+  assert.ok(sig instanceof AbortSignal);
+  assert.equal(res.failed[0].reason, 'download-failed');
+});
+
+for (const [name, content] of [['invalid JSON', '{ not json'], ['wrong shape', '{"foo":1}']]) {
+  test(`processUploads: ${name} gallery.json throws and is left untouched`, async (t) => {
+    const root = await tmpRoot(t);
+    await mkdir(join(root, 'data'));
+    await writeFile(join(root, 'data', 'gallery.json'), content);
+    let fetched = 0;
+    const fetchImpl = async () => { fetched++; return resp(png400, 'image/png')(); };
+    await assert.rejects(processUploads([up('2024-05-01-g')], { root, fetchImpl }));
+    assert.equal(fetched, 0);
+    assert.equal(await readFile(join(root, 'data', 'gallery.json'), 'utf8'), content);
+  });
+}

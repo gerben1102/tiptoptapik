@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import sharp from 'sharp';
 import { makeEntry, addToGallery, variantPaths } from './gallery.mjs';
 
@@ -35,6 +35,8 @@ export async function toProcessable(buf, mime) {
 
 export async function processImage(buf, id, outDir) {
   await mkdir(outDir, { recursive: true });
+  const paths = variantPaths(id);
+  const out = (rel) => join(outDir, basename(rel));
   const base = sharp(buf).rotate();
   let largest = { width: 0, height: 0 };
   for (const w of [480, 960, 1600]) {
@@ -43,21 +45,21 @@ export async function processImage(buf, id, outDir) {
       .resize({ width: w, withoutEnlargement: true })
       .webp({ quality: 78 })
       .toBuffer({ resolveWithObject: true });
-    await writeFile(join(outDir, `${id}-${w}.webp`), data);
+    await writeFile(out(paths.webp[w]), data);
     largest = { width: info.width, height: info.height };
   }
   await base
     .clone()
     .resize({ width: 960, withoutEnlargement: true })
     .jpeg({ quality: 80, progressive: true })
-    .toFile(join(outDir, `${id}-960.jpg`));
+    .toFile(out(paths.jpg));
   return largest;
 }
 
 async function download(upload, fetchImpl) {
   let res;
   try {
-    res = await fetchImpl(upload.url, { redirect: 'follow' });
+    res = await fetchImpl(upload.url, { redirect: 'follow', signal: AbortSignal.timeout(120_000) });
   } catch {
     throw new Fail('download-failed');
   }
@@ -86,14 +88,38 @@ function validate(u) {
   }
 }
 
+async function readGallery(file) {
+  let raw;
+  try {
+    raw = await readFile(file, 'utf8');
+  } catch (e) {
+    if (e.code === 'ENOENT') return { items: [] };
+    throw e;
+  }
+  const g = JSON.parse(raw); // SyntaxError -> crash, nothing is overwritten
+  if (!g || typeof g !== 'object' || !Array.isArray(g.items)) {
+    throw new Error(`${file}: invalid gallery shape (no items array)`);
+  }
+  return g;
+}
+
 export async function processUploads(uploads, { root, fetchImpl = fetch } = {}) {
   const added = [];
   const failed = [];
   const entries = [];
+  const seen = new Set();
   const outDir = join(root, 'images', 'gallery');
+  const file = join(root, 'data', 'gallery.json');
+  // Fail fast on a broken gallery file, before any work is done.
+  let gallery = await readGallery(file);
   for (const u of uploads) {
     try {
       if (!validate(u)) throw new Fail('bad-input');
+      if (seen.has(u.id)) {
+        console.error(`[gallery] ${u.id}: duplicate in payload, skipped`);
+        continue;
+      }
+      seen.add(u.id);
       const { buf, ct } = await download(u, fetchImpl);
       const mime = isHeic(u.mime) ? u.mime : ct;
       let proc;
@@ -101,10 +127,11 @@ export async function processUploads(uploads, { root, fetchImpl = fetch } = {}) 
         proc = await toProcessable(buf, mime);
       } catch (e) {
         if (e.message === 'heic-unsupported') throw new Fail('heic-unsupported');
-        throw new Fail('not-image');
+        throw new Fail(isHeic(mime) ? 'processing-failed' : 'not-image');
       }
       try {
-        await sharp(proc).metadata();
+        const { format } = await sharp(proc).metadata();
+        if (!['jpeg', 'png', 'webp'].includes(format)) throw new Error('format');
       } catch {
         throw new Fail('not-image');
       }
@@ -123,16 +150,9 @@ export async function processUploads(uploads, { root, fetchImpl = fetch } = {}) 
     }
   }
   if (entries.length) {
-    const file = join(root, 'data', 'gallery.json');
-    let g = { items: [] };
-    try {
-      g = JSON.parse(await readFile(file, 'utf8'));
-    } catch {}
-    g = addToGallery(g, entries);
+    gallery = addToGallery(gallery, entries);
     await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, JSON.stringify(g, null, 2) + '\n');
+    await writeFile(file, JSON.stringify(gallery, null, 2) + '\n');
   }
   return { added, failed };
 }
-
-export { variantPaths };

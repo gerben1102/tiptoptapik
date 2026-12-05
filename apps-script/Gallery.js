@@ -1,44 +1,59 @@
 // "Galéria" e-mails -> GitHub repository_dispatch, plus follow-up replies and Drive cleanup.
+// The public entry points take the script lock; the gal* internals do not (runScheduled holds it).
 
-var GAL_QUERY = 'to:tiptoptapik@gmail.com has:attachment newer_than:3d';
 var GAL_LABEL_OK = 'Weboldal/Feltöltve';
 var GAL_LABEL_FAIL = 'Weboldal/Hiba';
+var GAL_DAY_MS = 24 * 60 * 60 * 1000;
+var GAL_RETRY_GIVE_UP_MS = 2 * 60 * 60 * 1000;
 var GAL_PENDING_TIMEOUT_MS = 2 * 60 * 60 * 1000;
-var GAL_TEMP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+var GAL_MAX_AGE_MS = 3 * GAL_DAY_MS; // the Gmail search window
 var GAL_PROCESSED_KEEP = 300;
 var GAL_MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif' };
 var GAL_OK_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
-function processGalleryEmails() {
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return;
-  try {
-    galRun();
-  } finally {
-    lock.releaseLock();
-  }
+function galQuery() {
+  return 'to:' + CFG_BUSINESS_EMAIL + ' has:attachment newer_than:3d';
 }
 
+function processGalleryEmails() { cfgWithLock(galRun); }
+function checkPendingUploads() { cfgWithLock(galCheckPending); }
+function cleanupTempFiles() { cfgWithLock(galCleanup); }
+
 function galRun() {
-  var processed = cfgGetJson('PROCESSED_MESSAGE_IDS', []);
+  var st = {
+    processed: cfgGetJson('PROCESSED_MESSAGE_IDS', []),
+    retry: cfgGetJson('GALLERY_RETRY', {}),
+    pending: cfgGetJson('PENDING_UPLOADS', []), // read up front: unreadable state must stop us before any dispatch
+  };
+  var now = Date.now();
+  galPruneRetry(st, now);
   var seen = {};
-  processed.forEach(function (id) { seen[id] = true; });
-  var threads = GmailApp.search(GAL_QUERY, 0, 50);
-  threads.forEach(function (thread) {
+  st.processed.forEach(function (id) { seen[id] = true; });
+  GmailApp.search(galQuery(), 0, 50).forEach(function (thread) {
     thread.getMessages().forEach(function (message) {
       var id = message.getId();
-      if (seen[id] || !isGallerySubject(message.getSubject())) return;
+      if (seen[id] || message.getDate().getTime() < now - GAL_MAX_AGE_MS) return;
+      if (!isGallerySubject(message.getSubject())) return;
       try {
-        galHandleMessage(thread, message);
+        galHandleMessage(st, thread, message);
       } catch (e) {
-        notifyError('gallery:' + id, e);
-        return; // not marked processed: the next run retries
+        notifyError('gallery:' + id, e); // not processed: the next run retries
       }
-      seen[id] = true;
-      processed.push(id);
-      cfgSetJson('PROCESSED_MESSAGE_IDS', processed.slice(-GAL_PROCESSED_KEEP));
     });
   });
+}
+
+// Retry entries older than the search window can never be picked up again.
+function galPruneRetry(st, now) {
+  var dirty = false;
+  Object.keys(st.retry).forEach(function (id) {
+    if (now - Date.parse(st.retry[id].firstAt) <= GAL_MAX_AGE_MS) return;
+    galTrash(st.retry[id].driveIds);
+    delete st.retry[id];
+    dirty = true;
+    notifyError('retry-pruned:' + id, new Error('Egy feltöltés 3 napja nem ment át, eldobtam (levél: ' + id + ').'));
+  });
+  if (dirty) cfgSetJson('GALLERY_RETRY', st.retry);
 }
 
 // Parses "Name <addr>" or a bare address.
@@ -61,6 +76,15 @@ function galLabel(name) {
   return GmailApp.getUserLabelByName(name) || GmailApp.createLabel(name);
 }
 
+// Labelling is cosmetic: it must never undo or repeat work that already happened.
+function galApplyLabel(thread, name) {
+  try {
+    thread.addLabel(galLabel(name));
+  } catch (e) {
+    notifyError('label', e);
+  }
+}
+
 function galMime(att) {
   var type = String(att.contentType || '').toLowerCase().split(';')[0].trim();
   if (GAL_OK_MIMES.indexOf(type) !== -1) return type;
@@ -69,65 +93,90 @@ function galMime(att) {
 }
 
 function galTrash(driveIds) {
-  driveIds.forEach(function (fileId) {
+  (driveIds || []).forEach(function (fileId) {
     try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) { /* already gone */ }
   });
 }
 
-// Returns when the message is fully handled (dispatched, skipped by a filter, or a failed reply went out).
-// Throws otherwise; Drive files created for this message are trashed first.
-function galHandleMessage(thread, message) {
-  if (!galAllowed(message)) return;
+// Marks the message processed, drops its retry entry and saves everything in one properties write.
+function galCommit(st, id, extra) {
+  st.processed.push(id);
+  st.processed = st.processed.slice(-GAL_PROCESSED_KEEP);
+  delete st.retry[id];
+  var values = {
+    PROCESSED_MESSAGE_IDS: JSON.stringify(st.processed),
+    GALLERY_RETRY: JSON.stringify(st.retry),
+  };
+  Object.keys(extra || {}).forEach(function (k) { values[k] = extra[k]; });
+  cfgSetMany(values);
+}
+
+function galHandleMessage(st, thread, message) {
+  var id = message.getId();
+  if (!galAllowed(message)) { galCommit(st, id); return; }
   var to = galAddress(message.getFrom());
   var picked = selectGalleryAttachments(message.getAttachments().map(function (a) {
     return { name: a.getName(), contentType: a.getContentType(), size: a.getSize(), att: a };
   }));
   if (!picked.accepted.length) {
-    var reply = galleryReply('failed', { reason: 'nincs kép', rejected: picked.rejected });
-    GmailApp.sendEmail(to, reply.subject, reply.body);
-    thread.addLabel(galLabel(GAL_LABEL_FAIL));
+    var none = galleryReply('failed', { reason: 'nincs kép', rejected: picked.rejected });
+    GmailApp.sendEmail(to, none.subject, none.body);
+    galCommit(st, id);
+    galApplyLabel(thread, GAL_LABEL_FAIL);
     return;
   }
 
   var dateIso = Utilities.formatDate(message.getDate(), CFG_TZ, 'yyyy-MM-dd');
   var caption = extractCaption(message.getPlainBody());
-  var folder = DriveApp.getFolderById(cfgRequire('TEMP_FOLDER_ID'));
-  var driveIds = [];
-  var uploads = [];
+  var entry = st.retry[id];
+  var driveIds = entry ? entry.driveIds.slice() : []; // reuse the files of an earlier attempt
+  var firstAt = entry ? entry.firstAt : new Date().toISOString();
   try {
-    picked.accepted.forEach(function (a, i) {
+    var folder = DriveApp.getFolderById(cfgRequire('TEMP_FOLDER_ID'));
+    var uploads = picked.accepted.map(function (a, i) {
       var mime = galMime(a);
-      var file = folder.createFile(a.att.copyBlob().setContentType(mime));
-      driveIds.push(file.getId());
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      uploads.push({
-        id: makeUploadId(dateIso, message.getId(), i),
-        url: 'https://drive.google.com/uc?export=download&id=' + file.getId(),
+      if (!driveIds[i]) {
+        var file = folder.createFile(a.att.copyBlob().setContentType(mime));
+        driveIds[i] = file.getId();
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      }
+      return {
+        id: makeUploadId(dateIso, id, i),
+        url: 'https://drive.google.com/uc?export=download&id=' + driveIds[i],
         mime: mime,
         caption: caption,
         date: dateIso,
-      });
+      };
     });
     ghDispatchGallery(uploads);
+    st.pending.push({
+      messageId: id,
+      to: to,
+      ids: uploads.map(function (u) { return u.id; }),
+      rejected: picked.rejected,
+      driveIds: driveIds,
+      at: new Date().toISOString(),
+    });
+    galCommit(st, id, { PENDING_UPLOADS: JSON.stringify(st.pending) });
   } catch (e) {
-    galTrash(driveIds);
-    throw e;
+    if (Date.now() - Date.parse(firstAt) >= GAL_RETRY_GIVE_UP_MS) {
+      var failed = galleryReply('failed', {});
+      GmailApp.sendEmail(to, failed.subject, failed.body);
+      galTrash(driveIds);
+      galCommit(st, id);
+      galApplyLabel(thread, GAL_LABEL_FAIL);
+      notifyError('dispatch-gave-up:' + id, e);
+    } else {
+      st.retry[id] = { firstAt: firstAt, driveIds: driveIds };
+      cfgSetJson('GALLERY_RETRY', st.retry); // files are kept for the retry
+      notifyError('dispatch', e);
+    }
+    return;
   }
-
-  var pending = cfgGetJson('PENDING_UPLOADS', []);
-  pending.push({
-    messageId: message.getId(),
-    to: to,
-    ids: uploads.map(function (u) { return u.id; }),
-    rejected: picked.rejected,
-    driveIds: driveIds,
-    at: new Date().toISOString(),
-  });
-  cfgSetJson('PENDING_UPLOADS', pending);
-  thread.addLabel(galLabel(GAL_LABEL_OK));
+  galApplyLabel(thread, GAL_LABEL_OK);
 }
 
-function checkPendingUploads() {
+function galCheckPending() {
   var pending = cfgGetJson('PENDING_UPLOADS', []);
   if (!pending.length) return;
   var file = ghGetFile('data/gallery.json');
@@ -153,18 +202,23 @@ function checkPendingUploads() {
         keep.push(entry);
       }
     } catch (e) {
-      keep.push(entry); // reply failed: retry next run
-      notifyError('pending-reply:' + entry.messageId, e);
+      if (now - Date.parse(entry.at) > GAL_MAX_AGE_MS) {
+        galTrash(entry.driveIds); // the reply keeps failing: give up on it
+        notifyError('pending-dropped:' + entry.messageId, e);
+      } else {
+        keep.push(entry); // retry next run
+        notifyError('pending-reply:' + entry.messageId, e);
+      }
     }
   });
   cfgSetJson('PENDING_UPLOADS', keep);
 }
 
-function cleanupTempFiles() {
-  var cutoff = Date.now() - GAL_TEMP_MAX_AGE_MS;
+function galCleanup() {
+  var cutoff = Date.now() - GAL_DAY_MS;
   var files = DriveApp.getFolderById(cfgRequire('TEMP_FOLDER_ID')).getFiles();
   while (files.hasNext()) {
     var f = files.next();
-    if (f.getDateCreated().getTime() < cutoff) f.setTrashed(true);
+    if (!f.isTrashed() && f.getDateCreated().getTime() < cutoff) f.setTrashed(true);
   }
 }

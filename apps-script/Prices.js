@@ -3,17 +3,18 @@
 var PR_PRICES_PATH = 'data/prices.json';
 var PR_SHEET_NAME = 'Árak';
 var PR_GUIDE_NAME = 'Útmutató';
-var PR_HEADER = ['Csoport', 'Tétel', 'Ár', '-tól'];
-var PR_CHECKBOX_ROWS = 60; // rows 2..61 of the "-tól" column get a checkbox
+// Sheets reads text starting with - + = @ as a formula; the leading apostrophe forces text.
+var PR_HEADER = ['Csoport', 'Tétel', 'Ár', "'-tól"];
+var PR_CHECKBOX_ROWS = 199; // D2:D200 get a checkbox
 var PR_GUIDE = [
   'Tip-Top Tapik – árak',
   '',
-  'Az „Árak” lapon átírhatod az árakat, és az átírt árak 15 percen belül felkerülnek a weboldalra.',
-  'A „Cica” és az „Egyéb” csoporthoz új sort is felvehetsz: írd be a csoport nevét, a tétel nevét és az árat.',
-  'Az első 9 sor (Rövid szőrű, Hosszú szőrű, Trimmelés – mindhárom mérettel) fix. A csoport és a méret nevét ne írd át, és ne töröld a sorokat. Ha mégis hozzányúlsz, a táblázat figyelmeztet.',
-  'Az árat számmal írd, például 7000. A „7 000 Ft” és a „7.000” is jó.',
-  'Ha a „-tól” oszlopban pipa van, az oldalon „10 000 Ft-tól” jelenik meg. Ezt a „10000-tól” beírás is bekapcsolja.',
-  'Ha elírsz valamit (például betűvel írod ki az árat), az oldal nem változik, és e-mailt kapsz arról, melyik sorban van a hiba. Javítsd ki, és a következő ellenőrzésnél (15 percen belül) már jó lesz.',
+  '• Az „Árak” lapon átírhatod az árakat, és az átírt árak 15 percen belül felkerülnek a weboldalra.',
+  '• A „Cica” és az „Egyéb” csoporthoz új sort is felvehetsz: írd be a csoport nevét, a tétel nevét és az árat.',
+  '• Az első 9 sor (Rövid szőrű, Hosszú szőrű, Trimmelés – mindhárom mérettel) fix. A csoport és a méret nevét ne írd át, és ne töröld a sorokat. Ha mégis hozzányúlsz, a táblázat figyelmeztet.',
+  '• Az árat számmal írd, például 7000. A „7 000 Ft” és a „7.000” is jó.',
+  '• Ha a „-tól” oszlopban pipa van, az oldalon „10 000 Ft-tól” jelenik meg. Ezt a „10000-tól” beírás is bekapcsolja.',
+  '• Ha elírsz valamit (például betűvel írod ki az árat), az oldal nem változik, és e-mailt kapsz arról, melyik sorban van a hiba. Javítsd ki, és a következő ellenőrzésnél (15 percen belül) már jó lesz.',
 ];
 
 // prices.json structure -> sheet rows [Csoport, Tétel, Ár, -tól]; inverse of parsePriceRows + pricesToJson.
@@ -28,27 +29,28 @@ function prPricesToRows(prices) {
   return rows;
 }
 
-function syncPrices() {
+function syncPrices() { cfgWithLock(prSync); }
+
+function prSync() {
   var sheet = SpreadsheetApp.openById(cfgRequire('SHEET_ID')).getSheetByName(PR_SHEET_NAME);
   if (!sheet) throw new Error('Nincs „' + PR_SHEET_NAME + '” lap a táblázatban.');
   var parsed = parsePriceRows(sheet.getRange('A2:D').getValues());
   if (!parsed.ok) {
     var list = parsed.errors.map(function (e) { return '- ' + e; }).join('\n');
-    notifyError(
-      'prices:' + cfgHash(parsed.errors.join('\n')),
-      'Az árak nem frissültek a weboldalon, mert hibát találtam a táblázatban:\n' + list + '\n\nJavítsd ki a táblázatban, és a következő ellenőrzésnél újra megnézem.',
-      [CFG_BUSINESS_EMAIL, cfgGet('DEV_EMAIL')]
-    );
+    var hash = cfgHash(parsed.errors.join('\n'));
+    var text = 'Az árak nem frissültek a weboldalon, mert hibát találtam a táblázatban:\n' + list + '\n\nJavítsd ki a táblázatban, és a következő ellenőrzésnél újra megnézem.';
+    notifyError('prices:' + hash, text, [CFG_BUSINESS_EMAIL], 'Hiba az ártáblázatban');
+    notifyError('prices-dev:' + hash, text, [cfgGet('DEV_EMAIL')]);
     return;
   }
   var json = pricesToJson(parsed.prices);
-  var hash = cfgHash(json);
-  if (hash === cfgGet('LAST_PRICES_HASH')) return;
+  var jsonHash = cfgHash(json);
+  if (jsonHash === cfgGet('LAST_PRICES_HASH')) return;
   var remote = ghGetFile(PR_PRICES_PATH);
   if (!remote || remote.text !== json) {
     ghPutFile(PR_PRICES_PATH, json, remote ? remote.sha : null, 'Árak frissítése a táblázatból');
   }
-  cfgSet('LAST_PRICES_HASH', hash);
+  cfgSet('LAST_PRICES_HASH', jsonHash);
 }
 
 // One-off helper, run by hand from the editor. Creates the sheet and the temp Drive folder.

@@ -5,7 +5,8 @@
 //   SHEET_ID and TEMP_FOLDER_ID (both saved by setupSheet()).
 // Managed by the script itself:
 //   PENDING_UPLOADS (JSON), PROCESSED_MESSAGE_IDS (JSON, newest 300), LAST_PRICES_HASH,
-//   NOTIFIED_<key> (date), TOKEN_REMINDED (date).
+//   GALLERY_RETRY (JSON: failed dispatches waiting for a retry), NOTIFIED_<key> (date),
+//   TOKEN_REMINDED (date).
 // Optional, off when unset or empty:
 //   GALLERY_ALLOWED_SENDERS (comma separated addresses), GALLERY_SECRET_WORD.
 
@@ -27,14 +28,44 @@ function cfgSet(key, value) {
   PropertiesService.getScriptProperties().setProperty(key, String(value));
 }
 
+// Unreadable JSON throws on purpose: falling back to empty would re-dispatch and re-answer old mail.
 function cfgGetJson(key, fallback) {
   var raw = cfgGet(key);
   if (!raw) return fallback;
-  try { return JSON.parse(raw); } catch (e) { return fallback; }
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    throw new Error('A(z) ' + key + ' Script Property nem érvényes JSON: ' + e.message);
+  }
 }
 
 function cfgSetJson(key, value) {
   cfgSet(key, JSON.stringify(value));
+}
+
+// Writes several properties in one call (all or nothing), keeping the others. values: key -> string.
+function cfgSetMany(values) {
+  PropertiesService.getScriptProperties().setProperties(values, false);
+}
+
+function cfgAll() {
+  return PropertiesService.getScriptProperties().getProperties();
+}
+
+function cfgDelete(key) {
+  PropertiesService.getScriptProperties().deleteProperty(key);
+}
+
+// Runs fn under the script lock. Returns false (and does nothing) when the lock is not acquired.
+function cfgWithLock(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return false;
+  try {
+    fn();
+  } finally {
+    lock.releaseLock();
+  }
+  return true;
 }
 
 // Today's date in the business time zone, YYYY-MM-DD.
@@ -42,13 +73,7 @@ function cfgToday() {
   return Utilities.formatDate(new Date(), CFG_TZ, 'yyyy-MM-dd');
 }
 
-// Short stable hash (FNV-1a, 32 bit) for change detection and dedupe keys. Not for security.
+// Short stable hash for change detection and dedupe keys.
 function cfgHash(text) {
-  var s = String(text);
-  var h = 0x811c9dc5;
-  for (var i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
+  return fnv1a32(text).toString(16).padStart(8, '0');
 }

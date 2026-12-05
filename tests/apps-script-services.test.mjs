@@ -141,25 +141,120 @@ test('HEIC labelled application/octet-stream gets mime image/heic', () => {
   assert.equal([...env.drive.files.values()][0].type, 'image/heic');
 });
 
-test('failed dispatch: not processed, drive files trashed, dev notified, next run retries', () => {
+test('dispatch fails twice then succeeds: files are reused, one createFile per photo', () => {
   const env = createEnv();
   const thread = env.addMail(galleryMail());
   env.github.dispatchStatus = 500;
   env.ctx.processGalleryEmails();
-  assert.equal(dispatchBodies(env).length, 1);
+  env.ctx.processGalleryEmails();
+  assert.equal(dispatchBodies(env).length, 2);
   assert.equal(env.props.PROCESSED_MESSAGE_IDS, undefined);
   assert.equal(env.props.PENDING_UPLOADS, undefined);
   assert.deepEqual(labelsOf(thread), []);
-  assert.deepEqual(env.trashedFiles().sort(), [...env.drive.files.keys()].sort());
-  assert.equal(env.trashedFiles().length, 2);
-  assert.equal(env.mail.sent.length, 1);
+  assert.equal(env.trashedFiles().length, 0, 'files are kept for the retry');
+  assert.deepEqual(Object.keys(JSON.parse(env.props.GALLERY_RETRY)), ['m1']);
+  assert.equal(env.mail.sent.length, 1, 'developer told once per day');
   assert.equal(env.mail.sent[0].to, DEV);
-  assert.ok(!JSON.stringify(env.mail.sent).includes('test-token-not-real'));
+  assert.ok(!JSON.stringify(env.mail.sent).includes('test-token-not-real'), 'the token is scrubbed from the error');
 
   env.github.dispatchStatus = 204;
   env.ctx.processGalleryEmails();
+  assert.equal(env.callsOf('Folder.createFile').length, 2, 'one createFile per photo in total');
   assert.equal(env.github.dispatches.length, 1);
+  const failedUrls = dispatchBodies(env)[0].body.client_payload.uploads.map((u) => u.url);
+  assert.deepEqual(payload(env).client_payload.uploads.map((u) => u.url), failedUrls);
   assert.deepEqual(labelsOf(thread), ['Weboldal/Feltöltve']);
+  assert.deepEqual(JSON.parse(env.props.GALLERY_RETRY), {});
+  assert.deepEqual(JSON.parse(env.props.PROCESSED_MESSAGE_IDS), ['m1']);
+  assert.equal(JSON.parse(env.props.PENDING_UPLOADS).length, 1);
+});
+
+test('dispatch failing past 2 hours: one failed reply, files trashed, message processed, no more attempts', () => {
+  const env = createEnv();
+  env.addMail(galleryMail());
+  env.github.dispatchStatus = 500;
+  env.ctx.processGalleryEmails();
+  env.advance(2 * HOUR + 60000);
+  env.ctx.processGalleryEmails();
+  assert.equal(env.gmail.sent.length, 1);
+  assert.equal(env.gmail.sent[0].subject, 'Most nem sikerült kitenni a képet');
+  assert.equal(env.gmail.sent[0].to, 'sender@example.com');
+  assert.equal(env.trashedFiles().length, 2);
+  assert.deepEqual(JSON.parse(env.props.PROCESSED_MESSAGE_IDS), ['m1']);
+  assert.deepEqual(JSON.parse(env.props.GALLERY_RETRY), {});
+  const attempts = dispatchBodies(env).length;
+  env.ctx.processGalleryEmails();
+  assert.equal(dispatchBodies(env).length, attempts);
+  assert.equal(env.gmail.sent.length, 1);
+  assert.ok(env.mail.sent.length >= 1 && env.mail.sent.every((m) => m.to === DEV));
+});
+
+test('a failing label after the dispatch does not cause a second dispatch or duplicate replies', () => {
+  const env = createEnv();
+  env.addMail(galleryMail());
+  env.gmail.failLabel = 1;
+  env.ctx.processGalleryEmails();
+  env.ctx.processGalleryEmails();
+  assert.equal(env.github.dispatches.length, 1);
+  assert.equal(JSON.parse(env.props.PENDING_UPLOADS).length, 1);
+  assert.equal(env.callsOf('Folder.createFile').length, 2);
+  assert.ok(env.mail.sent.some((m) => m.to === DEV), 'label failure reported');
+  env.setGallery(payload(env).client_payload.uploads.map((u) => u.id));
+  env.ctx.checkPendingUploads();
+  assert.equal(env.gmail.sent.length, 1);
+  assert.match(env.gmail.sent[0].subject, /Kint van/);
+});
+
+test('pending and processed state are saved in one properties write', () => {
+  const env = createEnv();
+  env.addMail(galleryMail());
+  env.ctx.processGalleryEmails();
+  const writes = env.callsOf('Props.setMany');
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].args[0].sort(), ['GALLERY_RETRY', 'PENDING_UPLOADS', 'PROCESSED_MESSAGE_IDS']);
+});
+
+test('a thread with an older non-gallery message and a gallery message: only the gallery one is handled', () => {
+  const env = createEnv();
+  const thread = env.addMail({ id: 'old1', subject: 'Időpont', date: '2026-12-04T08:00:00Z', attachments: [photo('x.jpg')] });
+  env.addMail(galleryMail({ id: 'new1', subject: 'Re: Galéria' }), thread);
+  env.ctx.processGalleryEmails();
+  assert.equal(env.github.dispatches.length, 1);
+  assert.deepEqual(JSON.parse(env.props.PROCESSED_MESSAGE_IDS), ['new1']);
+});
+
+test('messages older than 3 days are skipped even when the thread matched', () => {
+  const env = createEnv();
+  env.addMail(galleryMail({ id: 'ancient', date: '2026-11-25T08:00:00Z' }));
+  env.ctx.processGalleryEmails();
+  assert.equal(env.github.dispatches.length, 0);
+  assert.equal(env.gmail.sent.length, 0);
+});
+
+test('unreadable state JSON throws instead of falling back to empty', () => {
+  for (const key of ['PROCESSED_MESSAGE_IDS', 'PENDING_UPLOADS', 'GALLERY_RETRY']) {
+    const env = createEnv({ props: { [key]: '{oops' } });
+    env.addMail(galleryMail());
+    assert.throws(() => env.ctx.processGalleryEmails(), new RegExp(key));
+    assert.equal(env.github.dispatches.length, 0);
+    assert.equal(env.drive.files.size, 0);
+  }
+  const pend = createEnv({ props: { PENDING_UPLOADS: '{oops' } });
+  assert.throws(() => pend.ctx.checkPendingUploads(), /PENDING_UPLOADS/);
+  const env = createEnv({ props: { PENDING_UPLOADS: 'nope', GITHUB_TOKEN_EXPIRES: '2099-01-01' } });
+  env.ctx.runScheduled();
+  assert.ok(env.mail.sent.some((m) => m.to === DEV && /PENDING_UPLOADS/.test(m.body)), 'runScheduled reports it');
+});
+
+test('retry entries older than 3 days are dropped, their files trashed, the developer told', () => {
+  const env = createEnv();
+  env.addMail(galleryMail());
+  env.github.dispatchStatus = 500;
+  env.ctx.processGalleryEmails();
+  env.advance(4 * 24 * HOUR);
+  env.ctx.processGalleryEmails();
+  assert.deepEqual(JSON.parse(env.props.GALLERY_RETRY), {});
+  assert.equal(env.trashedFiles().length, 2);
 });
 
 test('GALLERY_ALLOWED_SENDERS: non-matching sender is skipped silently', () => {
@@ -181,6 +276,7 @@ test('GALLERY_SECRET_WORD: subject must contain it (accent-insensitive)', () => 
   env.ctx.processGalleryEmails();
   assert.equal(env.github.dispatches.length, 1);
   assert.equal(env.gmail.sent.length, 0);
+  assert.deepEqual(JSON.parse(env.props.PROCESSED_MESSAGE_IDS), ['m1', 'm2'], 'the skipped mail is marked processed');
 });
 
 test('processed message ids keep only the newest 300', () => {
@@ -259,6 +355,8 @@ test('cleanupTempFiles trashes only files older than a day', () => {
   env.ctx.cleanupTempFiles();
   assert.deepEqual(env.trashedFiles(), [old]);
   assert.ok(!env.trashedFiles().includes(fresh));
+  env.ctx.cleanupTempFiles();
+  assert.equal(env.callsOf('File.setTrashed').length, 1, 'already trashed files are skipped');
 });
 
 // ---- syncPrices ----
@@ -269,8 +367,6 @@ test('syncPrices commits only on change', () => {
   env.ctx.syncPrices();
   assert.equal(env.github.puts.length, 0);
 
-  const changed = seedRows.map((r) => r.slice());
-  changed[1][2] = '7 500 Ft';
   env.spreadsheets.get('sheet-seed').sheets[0].cells.set('3,3', '7 500 Ft');
   env.ctx.syncPrices();
   assert.equal(env.github.puts.length, 1);
@@ -294,15 +390,19 @@ test('syncPrices bad cell → notifies Timi and dev once per day, no PUT', () =>
   env.ctx.syncPrices();
   env.ctx.syncPrices();
   assert.equal(env.github.puts.length, 0);
-  assert.equal(env.mail.sent.length, 1);
-  const m = env.mail.sent[0];
-  assert.deepEqual(m.to.split(','), [TIMI, DEV]);
-  assert.match(m.body, /3\. sor/);
-  assert.match(m.body, /hétezer/);
+  assert.equal(env.mail.sent.length, 2);
+  const [toTimi, toDev] = env.mail.sent;
+  assert.equal(toTimi.to, TIMI);
+  assert.equal(toTimi.subject, 'Hiba az ártáblázatban');
+  assert.match(toTimi.body, /3\. sor/);
+  assert.match(toTimi.body, /hétezer/);
+  assert.ok(!/prices/.test(toTimi.body), 'no technical key for Timi');
+  assert.equal(toDev.to, DEV);
+  assert.match(toDev.body, /prices-dev:/);
 
   env.advance(24 * HOUR);
   env.ctx.syncPrices();
-  assert.equal(env.mail.sent.length, 2);
+  assert.equal(env.mail.sent.length, 4);
 });
 
 test('hand-typed prices work end to end', () => {
@@ -330,7 +430,8 @@ test('setupSheet builds the sheet; its rows round-trip to data/prices.json', () 
   assert.deepEqual(st.sheets.map((s) => s.name), ['Útmutató', 'Árak']);
   const prices = st.sheets[1];
   assert.deepEqual([1, 2, 3, 4].map((c) => prices.cells.get('1,' + c)), ['Csoport', 'Tétel', 'Ár', '-tól']);
-  assert.ok(prices.validations.some((v) => v.c === 4 && v.rule.type === 'checkbox'));
+  assert.ok(prices.validations.some((v) => v.c === 4 && v.r === 2 && v.nr === 199 && v.rule.type === 'checkbox'));
+  for (const sheet of st.sheets) assert.ok(![...sheet.cells.values()].includes('#ERROR!'), 'no cell text is read as a formula');
   const prot = prices.protections;
   assert.equal(prot.length, 1);
   assert.deepEqual([prot[0].r, prot[0].c, prot[0].nr, prot[0].nc, prot[0].warningOnly], [2, 1, 9, 2, true]);
@@ -397,8 +498,11 @@ test('doPost: invalid and unparseable requests do not count or send', () => {
 
 test('doPost: mail failure → send error and developer notified', () => {
   const env = createEnv();
-  env.mail.fail = true;
+  env.mail.failIf = (o) => o.to === TIMI;
   assert.deepEqual(post(env, form()), { ok: false, error: 'send' });
+  assert.equal(env.mail.sent.length, 1);
+  assert.equal(env.mail.sent[0].to, DEV);
+  assert.match(env.mail.sent[0].body, /mail failed/);
 });
 
 // ---- notifyError, runScheduled, triggers ----
@@ -417,13 +521,58 @@ test('notifyError dedupes per day', () => {
   assert.equal(env.mail.sent.length, 3);
 });
 
-test('runScheduled: a failing step does not stop the others', () => {
-  const env = createEnv({ props: { SHEET_ID: 'missing-sheet' } });
-  env.addMail(galleryMail());
+test('runScheduled: a failing middle step does not stop the later ones', () => {
+  const env = createEnv({ props: { SHEET_ID: 'missing-sheet', GITHUB_TOKEN_EXPIRES: '2026-12-10' } });
+  const folder = env.ctx.DriveApp.getFolderById('folder-temp');
+  const old = folder.createFile({ getName: () => 'old.jpg', getContentType: () => 'image/jpeg' }).getId();
+  env.advance(25 * HOUR);
+  env.addMail(galleryMail({ id: 'm9', date: new Date(env.now.getTime() - HOUR).toISOString() }));
   env.ctx.runScheduled();
-  assert.equal(env.github.dispatches.length, 1, 'gallery step ran');
-  assert.equal(env.mail.sent.length, 1, 'prices failure reported');
-  assert.match(env.mail.sent[0].body, /missing-sheet/);
+  assert.equal(env.github.dispatches.length, 1, 'earlier gallery step ran');
+  assert.ok(env.mail.sent.some((m) => /missing-sheet/.test(m.body) && /run:prices/.test(m.body)), 'prices failure reported');
+  assert.ok(env.trashedFiles().includes(old), 'cleanup step ran after the failure');
+  assert.ok(env.mail.sent.some((m) => /token/i.test(m.subject)), 'token step ran after the failure');
+  assert.equal(env.callsOf('Lock.tryLock').length, 1, 'one lock for the whole run');
+  assert.equal(env.callsOf('Lock.releaseLock').length, 1);
+});
+
+test('runScheduled skips the whole run when the lock is taken; editor entry points lock too', () => {
+  const env = createEnv();
+  env.addMail(galleryMail());
+  env.lock.available = false;
+  env.ctx.runScheduled();
+  assert.equal(env.callsOf('GmailApp.search').length, 0);
+  assert.equal(env.mail.sent.length, 0);
+  env.lock.available = true;
+  for (const fn of ['processGalleryEmails', 'checkPendingUploads', 'cleanupTempFiles']) {
+    const before = env.callsOf('Lock.tryLock').length;
+    env.ctx[fn]();
+    assert.equal(env.callsOf('Lock.tryLock').length, before + 1, fn);
+  }
+  assert.equal(env.lock.held, false);
+});
+
+test('notifyError prunes NOTIFIED_ properties older than 7 days', () => {
+  const env = createEnv({ props: { NOTIFIED_old: '2026-11-20', NOTIFIED_recent: '2026-12-01' } });
+  env.ctx.notifyError('fresh', new Error('x'));
+  assert.equal(env.props.NOTIFIED_old, undefined);
+  assert.equal(env.props.NOTIFIED_recent, '2026-12-01');
+  assert.equal(env.props.NOTIFIED_fresh, '2026-12-05');
+});
+
+test('appsscript.json lists exactly the six OAuth scopes and the web app settings', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../apps-script/appsscript.json', import.meta.url), 'utf8'));
+  assert.deepEqual([...manifest.oauthScopes].sort(), [
+    'https://mail.google.com/',
+    'https://www.googleapis.com/auth/drive',
+    'https://www.googleapis.com/auth/script.external_request',
+    'https://www.googleapis.com/auth/script.scriptapp',
+    'https://www.googleapis.com/auth/script.send_mail',
+    'https://www.googleapis.com/auth/spreadsheets',
+  ]);
+  assert.equal(manifest.timeZone, 'Europe/Budapest');
+  assert.equal(manifest.runtimeVersion, 'V8');
+  assert.deepEqual(manifest.webapp, { executeAs: 'USER_DEPLOYING', access: 'ANYONE_ANONYMOUS' });
 });
 
 test('runScheduled reminds about the token weekly', () => {

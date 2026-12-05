@@ -229,13 +229,19 @@ function buildContactEmail(clean) {
 
 // ---- Misc ----
 
-function makeUploadId(dateIso, messageId, index) {
-  var s = String(messageId) + '#' + index;
+// FNV-1a, 32 bit. For stable ids and change detection only, not for security.
+function fnv1a32(text) {
+  var s = String(text);
   var h = 0x811c9dc5;
   for (var i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
+  return h;
+}
+
+function makeUploadId(dateIso, messageId, index) {
+  var h = fnv1a32(String(messageId) + '#' + index);
   return String(dateIso).slice(0, 10) + '-' + (h & 0xffffff).toString(16).padStart(6, '0');
 }
 
@@ -275,6 +281,6 @@ if (typeof module !== 'undefined') {
   module.exports = {
     normalizeText, isGallerySubject, extractCaption, selectGalleryAttachments, parseAmount,
     parsePriceRows, pricesToJson, validateContact, buildContactEmail, makeUploadId, galleryReply,
-    shouldRemindToken,
+    shouldRemindToken, fnv1a32,
   };
 }

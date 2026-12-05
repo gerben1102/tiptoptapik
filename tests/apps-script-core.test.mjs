@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const {
   normalizeText, isGallerySubject, extractCaption, selectGalleryAttachments, parseAmount,
   parsePriceRows, pricesToJson, validateContact, buildContactEmail, makeUploadId, galleryReply,
-  shouldRemindToken,
+  shouldRemindToken, fnv1a32,
 } = require('../apps-script/Core.js');
 
 const pricesJson = readFileSync(new URL('../data/prices.json', import.meta.url), 'utf8');
@@ -316,4 +316,10 @@ test('shouldRemindToken', () => {
   assert.ok(shouldRemindToken('2027-01-11', '2026-12-28'));
   assert.ok(!shouldRemindToken('2027-01-12', '2026-12-28'));
   assert.ok(shouldRemindToken('2026-12-01', '2026-12-28'));
+});
+
+test('fnv1a32 matches the published FNV-1a test vectors', () => {
+  assert.equal(fnv1a32(''), 0x811c9dc5);
+  assert.equal(fnv1a32('a'), 0xe40c292c);
+  assert.equal(fnv1a32('foobar'), 0xbf9cf968);
 });

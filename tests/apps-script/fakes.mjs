@@ -37,15 +37,26 @@ export function createEnv(opts = {}) {
   // ---- Script Properties ----
   env.props = { ...DEFAULT_PROPS, ...(opts.props || {}) };
   for (const k of Object.keys(env.props)) if (env.props[k] === null) delete env.props[k];
+  const checkSize = (k, v) => {
+    if (Buffer.byteLength(String(v), 'utf8') > 9 * 1024) throw new Error('Property value too large: ' + k);
+  };
   const PropertiesService = {
     getScriptProperties: () => ({
-      getProperty: (k) => (k in env.props ? env.props[k] : null),
-      setProperty: (k, v) => { rec('Props.set', k, v); env.props[k] = String(v); },
+      getProperty: (k) => { rec('Props.get', k); return k in env.props ? env.props[k] : null; },
+      getProperties: () => { rec('Props.getAll'); return { ...env.props }; },
+      setProperty: (k, v) => { rec('Props.set', k, v); checkSize(k, v); env.props[k] = String(v); },
+      setProperties: (obj, deleteAll) => {
+        rec('Props.setMany', Object.keys(obj));
+        for (const k of Object.keys(obj)) checkSize(k, obj[k]);
+        if (deleteAll) for (const k of Object.keys(env.props)) delete env.props[k];
+        for (const k of Object.keys(obj)) env.props[k] = String(obj[k]);
+      },
+      deleteProperty: (k) => { rec('Props.delete', k); delete env.props[k]; },
     }),
   };
 
   // ---- Gmail ----
-  env.gmail = { threads: [], sent: [], labels: new Map(), failSend: false };
+  env.gmail = { threads: [], sent: [], labels: new Map(), failSend: false, failLabel: 0 };
   let seq = 0;
   const attachmentFake = (spec) => {
     const st = { name: spec.name, type: spec.type, size: spec.size };
@@ -59,8 +70,8 @@ export function createEnv(opts = {}) {
     });
     return { getName: () => st.name, getContentType: () => st.type, getSize: () => st.size, copyBlob: blob };
   };
-  env.addMail = ({ id, subject, from = 'Vendeg <sender@example.com>', date = '2026-12-05T08:30:00Z', body = '', attachments = [] }) => {
-    const labels = [];
+  // Adds a message in a new thread, or to an existing thread when given as 2nd argument.
+  env.addMail = ({ id, subject, from = 'Vendeg <sender@example.com>', date = '2026-12-05T08:30:00Z', body = '', attachments = [] }, existing) => {
     const message = {
       getId: () => id,
       getSubject: () => subject,
@@ -69,18 +80,25 @@ export function createEnv(opts = {}) {
       getPlainBody: () => body,
       getAttachments: () => attachments.map(attachmentFake),
     };
+    if (existing) { existing._messages.push(message); return existing; }
+    const labels = [];
     const thread = {
       getId: () => 'thread-' + id,
-      getMessages: () => [message],
-      addLabel: (l) => { rec('Thread.addLabel', id, l.getName()); labels.push(l.getName()); },
+      getMessages: () => { rec('Thread.getMessages', id); return thread._messages; },
+      addLabel: (l) => {
+        rec('Thread.addLabel', id, l.getName());
+        if (env.gmail.failLabel > 0) { env.gmail.failLabel--; throw new Error('label failed'); }
+        labels.push(l.getName());
+      },
       _labels: labels,
+      _messages: [message],
     };
     env.gmail.threads.push(thread);
     return thread;
   };
   const GmailApp = {
     search: (q, start, max) => { rec('GmailApp.search', q, start, max); return env.gmail.threads; },
-    getUserLabelByName: (n) => env.gmail.labels.get(n) || null,
+    getUserLabelByName: (n) => { rec('GmailApp.getUserLabelByName', n); return env.gmail.labels.get(n) || null; },
     createLabel: (n) => {
       rec('GmailApp.createLabel', n);
       const l = { getName: () => n };
@@ -95,11 +113,11 @@ export function createEnv(opts = {}) {
   };
 
   // ---- Mail ----
-  env.mail = { sent: [], fail: false };
+  env.mail = { sent: [], failIf: null }; // failIf(options) -> true makes that send throw
   const MailApp = {
     sendEmail: (o) => {
       rec('MailApp.sendEmail', o);
-      if (env.mail.fail) throw new Error('mail failed');
+      if (env.mail.failIf && env.mail.failIf(o)) throw new Error('mail failed');
       env.mail.sent.push({ ...o });
     },
   };
@@ -109,6 +127,7 @@ export function createEnv(opts = {}) {
   const fileFake = (st) => ({
     getId: () => st.id,
     getName: () => st.name,
+    isTrashed: () => st.trashed,
     getDateCreated: () => new RealDate(st.created),
     setSharing: (a, p) => { rec('File.setSharing', st.id, a, p); st.sharing = [a, p]; },
     setTrashed: (t) => { rec('File.setTrashed', st.id, t); st.trashed = t; },
@@ -122,7 +141,7 @@ export function createEnv(opts = {}) {
       return fileFake(st);
     },
     getFiles: () => {
-      const list = [...env.drive.files.values()].filter((f) => f.folder === id && !f.trashed);
+      const list = [...env.drive.files.values()].filter((f) => f.folder === id); // like Drive: trashed children are listed too
       let i = 0;
       return { hasNext: () => i < list.length, next: () => fileFake(list[i++]) };
     },
@@ -131,10 +150,12 @@ export function createEnv(opts = {}) {
     Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' },
     Permission: { VIEW: 'VIEW', EDIT: 'EDIT' },
     getFolderById: (id) => {
+      rec('DriveApp.getFolderById', id);
       if (!env.drive.folders.has(id)) throw new Error('no folder ' + id);
       return folderFake(id);
     },
     getFileById: (id) => {
+      rec('DriveApp.getFileById', id);
       if (!env.drive.files.has(id)) throw new Error('no file ' + id);
       return fileFake(env.drive.files.get(id));
     },
@@ -172,7 +193,7 @@ export function createEnv(opts = {}) {
       if (method === 'POST' && path === '/dispatches') {
         const status = env.github.dispatchStatus;
         if (status === 204) env.github.dispatches.push(body);
-        return response(status, status === 204 ? '' : '{"message":"server exploded"}');
+        return response(status, status === 204 ? '' : JSON.stringify({ message: 'server exploded', debug: 'Bearer ' + env.props.GITHUB_TOKEN }));
       }
       const file = path.match(/^\/contents\/(.+)$/);
       if (file && method === 'GET') {
@@ -196,12 +217,20 @@ export function createEnv(opts = {}) {
 
   // ---- Spreadsheets ----
   env.spreadsheets = new Map();
+  // Sheets: a leading apostrophe forces text; unescaped text starting with - + = @ becomes a formula.
+  const sheetsText = (v) => {
+    if (typeof v !== 'string') return v;
+    if (v.startsWith("'")) return v.slice(1);
+    return /^[-+=@]/.test(v) ? '#ERROR!' : v;
+  };
   const sheetFake = (st) => {
     const lastRow = () => Math.max(1, ...[...st.cells.keys()].map((k) => Number(k.split(',')[0])));
+    const isCheckbox = (row, col) => st.validations.some((v) => v.rule.type === 'checkbox' && row >= v.r && row < v.r + v.nr && col >= v.c && col < v.c + v.nc);
+    const blank = (row, col) => (isCheckbox(row, col) ? false : '');
     const range = (r, c, nr, nc) => {
       const self = {
-        getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => (st.cells.has(`${r + i},${c + j}`) ? st.cells.get(`${r + i},${c + j}`) : ''))),
-        setValues: (rows) => { rec('Range.setValues', st.name, r, c, rows); rows.forEach((row, i) => row.forEach((v, j) => st.cells.set(`${r + i},${c + j}`, v))); return self; },
+        getValues: () => { rec('Range.getValues', st.name, r, c, nr, nc); return Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => (st.cells.has(`${r + i},${c + j}`) ? st.cells.get(`${r + i},${c + j}`) : blank(r + i, c + j)))); },
+        setValues: (rows) => { rec('Range.setValues', st.name, r, c, rows); rows.forEach((row, i) => row.forEach((v, j) => st.cells.set(`${r + i},${c + j}`, sheetsText(v)))); return self; },
         setValue: (v) => { st.cells.set(`${r},${c}`, v); },
         setDataValidation: (rule) => { rec('Range.setDataValidation', st.name, r, c, nr, nc, rule); st.validations.push({ r, c, nr, nc, rule }); },
         setFontWeight: () => self,
@@ -226,7 +255,7 @@ export function createEnv(opts = {}) {
         const m = a.match(/^([A-Z]+)(\d+):([A-Z]+)(\d*)$/);
         if (!m) throw new Error('unsupported A1 ' + a);
         const r1 = Number(m[2]);
-        const r2 = m[4] ? Number(m[4]) : lastRow();
+        const r2 = m[4] ? Number(m[4]) : Math.max(1000, lastRow()); // open-ended: through the sheet's max rows
         return range(r1, colNum(m[1]), Math.max(1, r2 - r1 + 1), colNum(m[3]) - colNum(m[1]) + 1);
       },
       _st: st,
@@ -244,6 +273,7 @@ export function createEnv(opts = {}) {
     const st = { name: id, sheets: sheets.map(([n, rows]) => {
       const s = newSheetState(n);
       rows.forEach((row, i) => row.forEach((v, j) => s.cells.set(`${i + 1},${j + 1}`, v)));
+      if (n === 'Árak') s.validations.push({ r: 2, c: 4, nr: 199, nc: 1, rule: { type: 'checkbox' } });
       return s;
     }) };
     env.spreadsheets.set(id, st);
@@ -256,6 +286,7 @@ export function createEnv(opts = {}) {
   };
   const SpreadsheetApp = {
     openById: (id) => {
+      rec('SpreadsheetApp.openById', id);
       if (!env.spreadsheets.has(id)) throw new Error('no spreadsheet ' + id);
       return ssFake(id, env.spreadsheets.get(id));
     },
@@ -273,7 +304,7 @@ export function createEnv(opts = {}) {
   const cache = new Map();
   const CacheService = {
     getScriptCache: () => ({
-      get: (k) => { const e = cache.get(k); return e && e.until > env.now.getTime() ? e.value : null; },
+      get: (k) => { rec('Cache.get', k); const e = cache.get(k); return e && e.until > env.now.getTime() ? e.value : null; },
       put: (k, v, ttl) => { rec('Cache.put', k, ttl); cache.set(k, { value: String(v), until: env.now.getTime() + ttl * 1000 }); },
     }),
   };
@@ -301,7 +332,10 @@ export function createEnv(opts = {}) {
   const Utilities = {
     Charset: { UTF_8: 'UTF_8' },
     base64Encode: (d) => bytesOf(d).toString('base64'),
-    base64Decode: (s) => signed(Buffer.from(s, 'base64')),
+    base64Decode: (s) => {
+      if (/[^A-Za-z0-9+/=]/.test(s)) throw new Error('Invalid base64 (whitespace or newline)');
+      return signed(Buffer.from(s, 'base64'));
+    },
     newBlob: (data, type, name) => ({
       getBytes: () => signed(bytesOf(data)),
       getDataAsString: () => bytesOf(data).toString('utf8'),

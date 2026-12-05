@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEntry, addToGallery, variantPaths } from '../scripts/lib/gallery.mjs';
+
+const base = { id: '2024-05-01-a', caption: 'Cica', date: '2024-05-01', width: 10, height: 10 };
+const a = { ...base };
+const b = { ...base, id: '2024-06-01-b', date: '2024-06-01' };
+
+test('addToGallery is idempotent and sorted', () => {
+  const g1 = addToGallery({ items: [] }, [a, b]);
+  assert.deepEqual(addToGallery(g1, [a]), g1);
+  assert.equal(g1.items[0].date >= g1.items[1].date, true);
+  assert.equal(g1.items[0].id, b.id);
+});
+
+test('addToGallery replaces same id and sorts ties by id desc', () => {
+  const c = { ...a, id: '2024-05-01-z' };
+  const g = addToGallery({ items: [a] }, [c, { ...a, caption: 'Új' }]);
+  assert.equal(g.items.length, 2);
+  assert.equal(g.items[0].id, c.id);
+  assert.equal(g.items[1].caption, 'Új');
+});
+
+test('addToGallery does not mutate its input', () => {
+  const g = { items: [a] };
+  addToGallery(g, [b]);
+  assert.equal(g.items.length, 1);
+});
+
+test('makeEntry trims long caption at word boundary', () => {
+  const e = makeEntry({ ...base, caption: 'szó '.repeat(50) });
+  assert.ok(e.caption.length <= 121);
+  assert.ok(e.caption.endsWith('…'));
+  assert.ok(!e.caption.includes(' …'));
+});
+
+test('makeEntry trims whitespace and keeps short captions', () => {
+  assert.equal(makeEntry({ ...base, caption: '  Szia  ' }).caption, 'Szia');
+  assert.equal(makeEntry({ ...base, caption: '' }).caption, '');
+});
+
+test('variantPaths', () => {
+  const p = variantPaths('x');
+  assert.equal(p.webp[480], 'images/gallery/x-480.webp');
+  assert.equal(p.webp[1600], 'images/gallery/x-1600.webp');
+  assert.equal(p.jpg, 'images/gallery/x-960.jpg');
+});

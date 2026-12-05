@@ -1,7 +1,7 @@
 # Tip-Top Tapik Kutyakozmetika – új weboldal: tervdokumentum
 
 Dátum: 2026-12-05
-Állapot: jóváhagyásra vár
+Állapot: jóváhagyva (2026-12-05)
 
 ## 1. Miért készül
 
@@ -129,17 +129,20 @@ A látványtervben ezek mellett van még egy segédszín: a csempék világosabb
 ## 4. Frissítés Timi szemszögéből (a megrendelő döntése)
 
 ### 4.1 Új munkafotó → e-mail
-1. Timi a telefonjáról e-mailt küld egy megadott címre, **„Galéria” tárggyal**, egy vagy több csatolt fotóval.
+1. Timi a telefonjáról e-mailt küld a **tiptoptapik@gmail.com** címre, **„Galéria” tárggyal**, egy vagy több csatolt fotóval. *A megrendelő döntése:* a levél **bármilyen címről** érkezhet, a feladót nem ellenőrizzük.
 2. Ha a levélbe szöveget is ír (például „Bodza, máltai selyemkutya”), az lesz a kép felirata. Üres levélnél nincs felirat.
 3. Kb. 15 percen belül a kép(ek) megjelennek az oldal galériájában.
-4. *A fejlesztő döntése:* Timi visszaigazoló e-mailt kap. Siker esetén: „Kint van az oldalon”. Hiba esetén egy egyszerű magyarázat, például: „ez a fájl nem kép, küldd újra JPG-ként”.
+4. *A fejlesztő döntése:* a feladó visszaigazoló e-mailt kap. Siker esetén: „Kint van az oldalon”. Hiba esetén egy egyszerű magyarázat, például: „ez a fájl nem kép, küldd újra JPG-ként”.
 
 Szabályok:
 - Csak a „Galéria” tárgyú levelek számítanak. Ez kis- és nagybetűtől, illetve ékezettől függetlenül értendő: „galeria”, „GALÉRIA” is jó.
-- Csak engedélyezett feladótól fogadunk el levelet. A lista beállításként kezelhető, induláskor a tiptoptapik@gmail.com van rajta; Timi esetleges más címe később felvehető.
+- Bármilyen feladót elfogadunk (a megrendelő döntése).
+  - Ennek kockázata: aki ismeri a címet és a tárgyat, képet tehet ki az oldalra.
+  - Ha ez gondot okoz, könnyen szigorítható: feladólistával, vagy egy titkos szóval a tárgyban. Ezt beállításként kell előkészíteni, alapból kikapcsolva.
+  - A fejlesztő a GitHubon bármikor törölhet képet (4.3).
 - Minden levél csak egyszer kerül feldolgozásra.
 
-**Fogadó cím:** *a fejlesztő javaslata* `tiptoptapik+galeria@gmail.com`. Ez Timi saját postafiókja egy Gmail-alcímmel, így nem kell új fiók. Ha kiderül, hogy Timi más fiókból szokott levelet küldeni, a feladólista bővíthető.
+**Fogadó cím:** `tiptoptapik@gmail.com`, Timi saját postafiókja (a megrendelő döntése). Az ide érkező, „Galéria” tárgyú levelek számítanak, akkor is, ha Timi saját magának küldi őket.
 
 ### 4.2 Árváltozás → Google-táblázat
 - Egy Google-táblázat Timi Google-fiókjában (tiptoptapik@gmail.com), a 3.7 adataival feltöltve.
@@ -197,7 +200,7 @@ Ami ebből következik:
 
 **Időzített futás, kb. 15 percenként:**
 1. **Galéria.**
-   - Megkeresi az új, „Galéria” tárgyú, engedélyezett feladótól jött leveleket, és kiveszi belőlük a képmellékleteket és a szöveget.
+   - Megkeresi a tiptoptapik@gmail.com-ra érkezett új, „Galéria” tárgyú leveleket, és kiveszi belőlük a képmellékleteket és a szöveget. A saját magának küldött levelek is számítanak.
    - Az eredeti fájlok nem kerülnek a repóba, csak a webre optimalizált változatok. Így a repó nem hízik.
    - *A fejlesztő javaslata:* az eredetit a szkript ideiglenesen Google Drive-ra teszi, és `repository_dispatch`-csel elindít egy GitHub Actiont. Az Action letölti, `sharp`-pal átméretezi (például 480, 960 és 1600 px, WebP + JPEG), hozzáírja a `data/gallery.json`-hoz (fájlnév, felirat, dátum), commitol, végül a szkript törli a Drive-fájlt. Ha a fejlesztő talál egyszerűbb, megbízható utat, ami teljesíti a fenti feltételt, választhatja azt.
    - Figyelni kell a HEIC formátumra (iPhone). Ha nem alakítható át, Timi érthető hibaüzenetet kap.
@@ -266,7 +269,7 @@ Mellé egy egyoldalas útmutató Timinek, ami csak arról szól, hogyan küldjö
 ## 7. Elfogadási feltételek
 - A látványterv v3 szerkezete és hangulata megvalósul. Asztali gépen (1280 px), 720 px széles ablakban és telefonon (375 px) is jól néz ki, és sehol nincs vízszintes görgetés.
 - A méretválasztó mindhárom méretre a helyes árakat mutatja, és JavaScript nélkül is minden ár olvasható.
-- Egy teszt-e-mail „Galéria” tárggyal és két fotóval kb. 15 percen belül megjelenik a galériában, a levél szövegével feliratként, és Timi visszaigazolást kap. Egy nem engedélyezett feladótól jött levél nem jelenik meg.
+- Egy teszt-e-mail „Galéria” tárggyal és két fotóval kb. 15 percen belül megjelenik a galériában, a levél szövegével feliratként, és a feladó visszaigazolást kap. Egy „Galéria” tárgy nélküli, képes levél nem jelenik meg.
 - A táblázatban átírt ár kb. 15 percen belül megjelenik. Egy hibás cella nem rontja el az oldalt.
 - A kapcsolati űrlap levelet küld a tiptoptapik@gmail.com címre. A csapdamezős (bot-) beküldés nem megy át.
 - A térképgomb iPhone-on, iPaden és Macen az Apple Térképet, Androidon és Windowson a Google Térképet nyitja meg a címmel.
@@ -284,4 +287,3 @@ Mellé egy egyoldalas útmutató Timinek, ami csak arról szól, hogyan küldjö
 - **Saját domain:** melyik legyen, és ki veszi meg? A fejlesztéshez nem kell, a végén kötjük be.
 - **Eredeti logórajz felirat nélkül:** megvan-e valahol, Timinél vagy a rajzolónál?
 - **Impresszumadatok:** egyéni vállalkozó-e Timi, és ha igen, mi a nyilvántartási száma és az adószáma?
-- **Timi e-mail-szokásai:** a tiptoptapik@gmail.com fiókból szokott levelet küldeni a telefonjáról, vagy más címről? Ettől függ az engedélyezett feladók listája.

@@ -1,9 +1,6 @@
 import { isAppleDevice, validateContact, buildMailto } from './helpers.js';
 
-const CONTACT_EMAIL = 'tiptoptapik@gmail.com';
 const OK_TEXT = 'Köszi! Hamarosan jelentkezem az időponttal kapcsolatban.';
-const PHONE = '06 20 403 1851';
-const PHONE_HREF = 'tel:+36204031851';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -123,10 +120,21 @@ function initContactForm() {
   };
   const errorContent = () => {
     const a = document.createElement('a');
-    a.href = PHONE_HREF;
-    a.textContent = PHONE;
+    a.href = form.dataset.phoneHref;
+    a.textContent = form.dataset.phone;
     return ['Most nem sikerült elküldeni, hívj a ', a, '-es számon.'];
   };
+
+  // Once a field becomes valid its error goes away; no new errors before the first submit.
+  for (const k of fields) {
+    const input = form.elements[k];
+    input.addEventListener('input', () => {
+      if (input.getAttribute('aria-invalid') !== 'true') return;
+      if (validateContact(Object.fromEntries(fields.map((f) => [f, form.elements[f].value]))).errors[k]) return;
+      input.removeAttribute('aria-invalid');
+      document.getElementById(input.getAttribute('aria-describedby').split(/\s+/)[0]).textContent = '';
+    });
+  }
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -146,7 +154,7 @@ function initContactForm() {
     }
     const endpoint = form.dataset.endpoint;
     if (!endpoint) {
-      window.location.href = buildMailto(CONTACT_EMAIL, data);
+      window.location.href = buildMailto(form.dataset.email, data);
       return;
     }
     submit.disabled = true;
@@ -157,11 +165,13 @@ function initContactForm() {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ ...data, website }),
       });
-      const json = res.ok ? await res.json() : null;
-      if (json?.ok !== true) throw new Error('send failed');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (json?.ok !== true) throw new Error('response was not {ok: true}');
       setStatus('ok', [OK_TEXT]);
       form.reset();
-    } catch {
+    } catch (err) {
+      console.error('contact form send failed', err);
       setStatus('error', errorContent());
     } finally {
       submit.disabled = false;

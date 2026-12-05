@@ -70,7 +70,7 @@
 <div class="soc"><a href="{{FACEBOOK}}" target="_blank" rel="noopener">Facebook</a><a href="{{INSTAGRAM}}" target="_blank" rel="noopener">Instagram</a></div>
 </div>
 <p class="form-fallback">Írj a <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> címre, vagy hívj a <a href="{{PHONE_HREF}}">{{PHONE}}</a> számon.</p>
-<form id="contact-form" class="form" method="post" data-endpoint="{{FORM_ENDPOINT}}" novalidate aria-labelledby="kapcsolat-cim">
+<form id="contact-form" class="form" method="post" data-email="{{EMAIL}}" data-phone="{{PHONE}}" data-phone-href="{{PHONE_HREF}}" data-endpoint="{{FORM_ENDPOINT}}" novalidate aria-labelledby="kapcsolat-cim">
 <div class="field">
 <label for="f-name">Neved</label>
 <input id="f-name" name="name" type="text" required maxlength="100" autocomplete="name" aria-describedby="f-name-error">

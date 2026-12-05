@@ -77,15 +77,17 @@ test('map loads only on click', () => withPage(site.url, {}, async (p) => {
 
 test('form success', () => withPage(site.url, {}, async (p) => {
   let body;
+  let contentType;
   await p.route(ENDPOINT, (r) => {
     body = JSON.parse(r.request().postData());
-    assert.match(r.request().headers()['content-type'], /^text\/plain/);
+    contentType = r.request().headers()['content-type'];
     return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' });
   });
   await fillForm(p);
   await p.click('.send');
   await p.waitForSelector('.form-status[data-state="ok"]');
   assert.equal(await p.textContent('.form-status'), OK_TEXT);
+  assert.match(contentType, /^text\/plain/);
   assert.equal(await p.inputValue('[name="name"]'), '');
   assert.equal(await p.inputValue('[name="message"]'), '');
   assert.deepEqual(body, { name: 'Gazdi Géza', contact: 'geza@example.test', dog: 'máltai', message: 'Időpontot kérek.', website: '' });
@@ -124,7 +126,14 @@ test('client validation shows errors and focuses first invalid field', () => wit
   assert.equal(await p.getAttribute('[name="dog"]', 'aria-invalid'), null);
   assert.equal(await p.evaluate(() => document.activeElement.name), 'name');
   assert.equal(requests, 0);
+  // An error clears as soon as its field is valid; other fields' errors stay.
   await p.fill('[name="name"]', 'Géza');
+  assert.equal(await p.getAttribute('[name="name"]', 'aria-invalid'), null);
+  assert.equal(await p.textContent('#f-name-error'), '');
+  assert.equal(await p.getAttribute('[name="contact"]', 'aria-invalid'), 'true');
+  // No new errors appear while typing before a submit.
+  await p.fill('[name="dog"]', 'x'.repeat(200));
+  assert.equal(await p.getAttribute('[name="dog"]', 'aria-invalid'), null);
   await fillForm(p, { name: 'Géza', contact: '06 20 403 1851', message: 'Szia' });
   await p.route(ENDPOINT, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' }));
   await p.click('.send');
@@ -147,13 +156,12 @@ test('honeypot: no request, visitor sees success', () => withPage(site.url, {}, 
 test('no endpoint → mailto', () => withPage(plain.url, {}, async (p) => {
   assert.equal(await p.getAttribute('#contact-form', 'data-endpoint'), '');
   await fillForm(p);
-  const seen = [];
-  p.on('request', (r) => seen.push(r.url()));
-  p.on('framenavigated', (f) => seen.push(f.url()));
+  const mailto = new Promise((resolve) => {
+    p.on('request', (r) => r.url().startsWith('mailto:') && resolve(r.url()));
+    p.on('framenavigated', (f) => f.url().startsWith('mailto:') && resolve(f.url()));
+  });
   await p.click('.send');
-  await p.waitForTimeout(1000);
-  const mail = seen.find((u) => u.startsWith('mailto:'));
-  assert.ok(mail, `no mailto navigation, saw ${JSON.stringify(seen)}`);
+  const mail = await mailto;
   const url = new URL(mail);
   assert.equal(url.pathname, 'tiptoptapik@gmail.com');
   assert.equal(url.searchParams.get('subject'), 'Időpontkérés – Gazdi Géza');
@@ -184,8 +192,10 @@ test('gallery arrows', () => withPage(site.url, {}, async (p) => {
   await p.waitForFunction(() => document.querySelector('#galeria .track').scrollLeft > 0);
   assert.equal(await prev.isDisabled(), false);
   for (let i = 0; i < 10 && !(await next.isDisabled()); i++) {
+    const before = await p.evaluate(() => document.querySelector('#galeria .track').scrollLeft);
     await next.click();
-    await p.waitForTimeout(150);
+    await p.waitForFunction((b) => document.querySelector('#galeria .track').scrollLeft !== b
+      || document.querySelector('.arrows button[data-dir="1"]').disabled, before);
   }
   await p.waitForFunction(() => document.querySelector('.arrows button[data-dir="1"]').disabled);
 }));
@@ -211,3 +221,16 @@ test('with JavaScript the fallback line is hidden and the form shows', () => wit
   assert.equal(await p.isVisible('.form-fallback'), false);
   assert.equal(await p.isVisible('#contact-form'), true);
 }));
+
+test('if main.js fails to load the page falls back to the no-JS layout', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    await context.route('**/js/main.js', (r) => r.fulfill({ status: 404, body: 'nope' }));
+    const p = await context.newPage();
+    await p.goto(site.url);
+    await p.waitForFunction(() => !document.documentElement.classList.contains('js'));
+    assert.equal(await p.isVisible('.form-fallback'), true);
+    assert.equal(await p.isVisible('#contact-form'), false);
+    assert.equal(await p.locator('.all-sizes').first().isVisible(), true);
+  } finally { await context.close(); }
+});

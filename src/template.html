@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tip-Top Tapik Kutyakozmetika – Budapest XV.</title>
+<meta name="description" content="Kutyakozmetika Ottinger Tímeától Budapest XV. kerületében: fürdetés, nyírás, trimmelés kis és nagy kutyáknak, cicáknak is.">
+{{ROBOTS_META}}
+<link rel="canonical" href="{{BASE_URL}}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="hu_HU">
+<meta property="og:title" content="Tip-Top Tapik Kutyakozmetika – Budapest XV.">
+<meta property="og:description" content="Kutyakozmetika Ottinger Tímeától Budapest XV. kerületében: fürdetés, nyírás, trimmelés kis és nagy kutyáknak, cicáknak is.">
+<meta property="og:url" content="{{BASE_URL}}">
+<meta property="og:image" content="{{BASE_URL}}assets/img/og.jpg">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/instrument-serif-latin-400-normal.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/instrument-serif-latin-400-italic.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/inter-latin-wght-normal.woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js')</script>
+{{JSON_LD}}
+</head>
+<body>
+<main>
+<h1>TIP-TOP TAPIK</h1>
+<p>Kutyakozmetika Ottinger Tímeától</p>
+<div class="phead"><h2 class="serif">Árak</h2><div class="pside">{{SIZE_SWITCH}}</div></div>
+{{PRICES}}
+{{GALLERY}}
+<form id="contact-form" data-endpoint="{{FORM_ENDPOINT}}"></form>
+<p><a href="{{PHONE_HREF}}">{{PHONE}}</a> <a href="mailto:{{EMAIL}}">{{EMAIL}}</a></p>
+<address>{{ADDRESS}}</address>
+<p><a href="{{MAPS_GOOGLE}}">Google Térkép</a> <a href="{{MAPS_APPLE}}">Apple Térkép</a></p>
+<div id="map" data-src="{{MAP_EMBED}}"></div>
+<p><a href="{{FACEBOOK}}">Facebook</a> <a href="{{INSTAGRAM}}">Instagram</a></p>
+</main>
+<footer><p>© {{YEAR}} Tip-Top Tapik Kutyakozmetika · <a href="adatkezeles.html">Adatkezelés</a></p></footer>
+<script type="module" src="js/helpers.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+name: Gallery upload
+
+on:
+  repository_dispatch:
+    types: [gallery-upload]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gallery
+  cancel-in-progress: false
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      added: ${{ steps.process.outputs.added }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: HEIC támogatás
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libheif-examples libheif-plugin-libde265
+      - name: Payload mentése
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+        run: printf '%s' "$PAYLOAD" > "$RUNNER_TEMP/payload.json"
+      - name: Feltöltések feldolgozása
+        id: process
+        run: |
+          result="$(node scripts/process-upload.mjs --payload "$RUNNER_TEMP/payload.json")"
+          echo "$result"
+          echo "added=$(printf '%s' "$result" | jq '.added | length')" >> "$GITHUB_OUTPUT"
+          printf '%s' "$result" | jq -r '.failed[] | "Nem sikerült: \(.id) (\(.reason))"' >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit és push
+        env:
+          ADDED: ${{ steps.process.outputs.added }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/gallery.json images/gallery
+          git diff --cached --quiet || git commit -m "Galéria: ${ADDED} új kép"
+          for attempt in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          echo "A push 3 próbálkozás után sem sikerült" >&2
+          exit 1
+
+  deploy:
+    needs: process
+    if: needs.process.outputs.added != '0'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml

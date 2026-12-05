@@ -63,6 +63,25 @@ test('extractCaption: more separators, signatures, whitespace', () => {
   assert.equal(extractCaption(undefined), '');
 });
 
+test('extractCaption: markers directly after the caption line (no blank line)', () => {
+  const cases = [
+    'Pötyi\n2026. dec. 5. 10:00 Timi írta:\n> régi',
+    'Foltos\n---------- Forwarded message ---------\nFrom: x',
+    'Foltos\n---------- Továbbított üzenet ---------\nFeladó: x',
+    'Foltos\nOn Fri, Dec 5, 2026 at 10:00 AM Timi <t@example.com> wrote:\n> old',
+    'Foltos\nBegin forwarded message:\n\nFrom: x',
+    'Foltos\n-----Original Message-----\nFrom: x',
+    'Foltos\n-----Eredeti üzenet-----\nFeladó: x',
+    'Foltos\nFrom: Timi <t@example.com>\nSent: today',
+    'Foltos\nFeladó: Timi\nTárgy: Galéria',
+    'Foltos\n> idézet',
+    'Foltos\niPhone-ról küldve',
+  ];
+  for (const c of cases) assert.equal(extractCaption(c), c.startsWith('Pötyi') ? 'Pötyi' : 'Foltos', c);
+  assert.equal(extractCaption('From: Timi <t@example.com>\nFoltos'), '');
+  assert.equal(extractCaption('Begin forwarded message:\nFoltos'), '');
+});
+
 test('extractCaption caps at 120 characters on a word boundary', () => {
   const long = Array.from({ length: 40 }, (_, i) => `szó${i}`).join(' ');
   const c = extractCaption(long);

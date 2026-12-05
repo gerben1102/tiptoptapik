@@ -27,7 +27,10 @@ var CORE_CUT_LINE = [
   /^\s*--\s*$/, // signature delimiter
   /^\s*-{3,}.*(forwarded message|továbbított üzenet).*-{3,}\s*$/i,
   /^\s*on\b.{0,200}\bwrote:\s*$/i,
-  /^.*\bírta:\s*$/i,
+  /(^|\s)írta:\s*$/i, // \b would not see í as a word character
+  /^\s*begin forwarded message:?/i,
+  /^\s*-{3,}\s*(original message|eredeti üzenet)\s*-{3,}\s*$/i,
+  /^\s*(from|feladó):\s/i, // bare header block
 ];
 var CORE_CUT_INLINE = [
   /iphone-ról küldve/i,

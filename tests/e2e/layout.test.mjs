@@ -277,6 +277,7 @@ test('privacy page reachable from footer', async () => {
     assert.equal(res.status(), 200);
     assert.match(await p.textContent('h1'), /Adatkezel/);
     assert.ok(await p.isVisible('text=Szolgáltatói adatok (impresszum)'));
+    assert.ok(await p.isVisible('text=a GitHub biztonsági okokból naplózza a látogatók IP-címét'), 'hosting logs mentioned');
     assert.ok(await p.isVisible('mark.todo >> text=Tervezet – Timinek jóvá kell hagynia.'));
     assert.ok(await p.locator('mark.todo', { hasText: 'Kitöltendő' }).count() >= 2);
     assert.equal(await p.locator('footer a[href="adatkezeles.html"]').count(), 1);

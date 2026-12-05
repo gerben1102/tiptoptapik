@@ -1,0 +1,17 @@
+{
+  "baseUrl": "https://gerben1102.github.io/tiptoptapik/",
+  "indexable": false,
+  "formEndpoint": "",
+  "business": {
+    "name": "Tip-Top Tapik Kutyakozmetika",
+    "phone": "06 20 403 1851",
+    "phoneHref": "tel:+36204031851",
+    "email": "tiptoptapik@gmail.com",
+    "street": "Páskomliget utca 19.",
+    "postalCode": "1156",
+    "city": "Budapest",
+    "district": "XV. kerület",
+    "facebook": "https://www.facebook.com/profile.php?id=100095378900267",
+    "instagram": "https://www.instagram.com/tiptoptapik.kutyakozmetika/"
+  }
+}

@@ -1,0 +1,79 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  formatAmount, priceParts, formatPrice, renderPrices, renderSizeSwitch, renderGallery, renderJsonLd,
+} from '../scripts/lib/render.mjs';
+
+const seed = JSON.parse(readFileSync(new URL('../data/prices.json', import.meta.url), 'utf8'));
+const config = JSON.parse(readFileSync(new URL('../site.config.json', import.meta.url), 'utf8'));
+const NOTE_TEXT = 'Ha a kutyus állapota vagy viselkedése miatt a kozmetika jóval tovább tart a szokásosnál, a többletidőt felszámolom.';
+const NB = ' ';
+
+test('formatAmount groups thousands with NBSP', () => {
+  assert.equal(formatAmount(6000), `6${NB}000`);
+  assert.equal(formatAmount(15000), `15${NB}000`);
+  assert.equal(formatAmount(500), '500');
+});
+test('priceParts adds -tól', () => assert.deepEqual(priceParts(10000, true), { num: `10${NB}000`, unit: 'Ft-tól' }));
+test('formatPrice', () => assert.equal(formatPrice(1500, false), `1${NB}500${NB}Ft`));
+test('renderPrices: highlight + all-sizes list for no-JS', () => {
+  const h = renderPrices(seed);
+  assert.match(h, /class="tile sized hi"[^>]*data-group="Hosszú szőrű"/);
+  assert.equal((h.match(/class="all-sizes"/g) || []).length, 3);
+  assert.ok(h.includes(`9${NB}000${NB}Ft-tól`));
+  assert.ok(h.includes(NOTE_TEXT));
+  assert.ok(h.startsWith('<div class="bento">'));
+  assert.ok(h.includes('<div class="tile list"><p class="tl">Cica</p>'));
+});
+test('renderPrices omits empty list groups', () => {
+  const p = structuredClone(seed);
+  p.lists[0].items = [];
+  assert.ok(!renderPrices(p).includes('>Cica<'));
+});
+test('renderPrices escapes group names and data-prices', () => {
+  const p = structuredClone(seed);
+  p.sized[0].group = 'A<b>&"\'';
+  const h = renderPrices(p);
+  assert.ok(!h.includes('A<b>'));
+  assert.ok(h.includes('A&lt;b&gt;&amp;&quot;&#39;'));
+  assert.match(h, /data-prices='\[\{&quot;num&quot;:&quot;6[^']*'/);
+});
+test('renderSizeSwitch: first pressed, short labels', () => {
+  const h = renderSizeSwitch(seed.sizes);
+  assert.match(h, /data-size="0" aria-pressed="true">Kis<span class="tw"> testű<\/span>/);
+  assert.match(h, /data-size="2" aria-pressed="false"/);
+  assert.ok(h.startsWith('<div class="seg" role="group" aria-label="Kutyus mérete">'));
+});
+test('renderGallery empty → ""', () => assert.equal(renderGallery({ items: [] }), ''));
+test('renderGallery escapes captions, srcset, lazy, alt fallback', () => {
+  const h = renderGallery({ items: [
+    { id: 'a', caption: 'Bodza <b>&"', date: '2026-12-01', width: 1600, height: 1200 },
+    { id: 'b', caption: '', date: '2026-11-01', width: 900, height: 1200 },
+  ] });
+  assert.ok(h.includes('Bodza &lt;b&gt;&amp;&quot;'));
+  assert.ok(!h.includes('<b>&'));
+  assert.ok(h.includes('images/gallery/a-480.webp 480w'));
+  assert.ok(h.includes('loading="lazy"'));
+  assert.ok(h.includes('alt="Timi munkája"'));
+  assert.equal((h.match(/<figcaption/g) || []).length, 1);
+  assert.ok(h.startsWith('<section id="galeria" class="s gallery">'));
+});
+test('renderGallery respects limit', () => {
+  const items = Array.from({ length: 35 }, (_, i) => ({ id: `p${i}`, caption: '', date: '2026-01-01', width: 800, height: 600 }));
+  assert.equal((renderGallery({ items }).match(/<figure/g) || []).length, 30);
+});
+test('renderJsonLd is LocalBusiness with address', () => {
+  const s = renderJsonLd(config);
+  assert.ok(s.startsWith('<script type="application/ld+json">') && s.endsWith('</script>'));
+  const j = JSON.parse(s.replace(/^<script[^>]*>|<\/script>$/g, ''));
+  assert.equal(j['@type'], 'LocalBusiness');
+  assert.equal(j.address.postalCode, '1156');
+  assert.equal(j.telephone, '+36204031851');
+});
+test('renderJsonLd cannot be broken out of by "<"', () => {
+  const c = structuredClone(config);
+  c.business.name = '</script><b>';
+  const s = renderJsonLd(c);
+  assert.equal((s.match(/<\/script>/g) || []).length, 1);
+});

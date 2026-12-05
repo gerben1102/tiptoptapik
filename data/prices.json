@@ -1,0 +1,102 @@
+{
+  "sizes": [
+    "Kis testű",
+    "Közepes testű",
+    "Nagy testű"
+  ],
+  "sized": [
+    {
+      "group": "Rövid szőrű",
+      "prices": [
+        {
+          "amount": 6000,
+          "from": false
+        },
+        {
+          "amount": 7000,
+          "from": false
+        },
+        {
+          "amount": 8000,
+          "from": false
+        }
+      ]
+    },
+    {
+      "group": "Hosszú szőrű",
+      "prices": [
+        {
+          "amount": 7000,
+          "from": false
+        },
+        {
+          "amount": 8000,
+          "from": false
+        },
+        {
+          "amount": 10000,
+          "from": true
+        }
+      ]
+    },
+    {
+      "group": "Trimmelés",
+      "prices": [
+        {
+          "amount": 9000,
+          "from": true
+        },
+        {
+          "amount": 12000,
+          "from": false
+        },
+        {
+          "amount": 15000,
+          "from": false
+        }
+      ]
+    }
+  ],
+  "lists": [
+    {
+      "group": "Cica",
+      "items": [
+        {
+          "name": "Fürdés nélkül",
+          "amount": 6000,
+          "from": false
+        },
+        {
+          "name": "Fürdéssel",
+          "amount": 8000,
+          "from": false
+        }
+      ]
+    },
+    {
+      "group": "Egyéb",
+      "items": [
+        {
+          "name": "Karomvágás",
+          "amount": 1000,
+          "from": false
+        },
+        {
+          "name": "Bűzmirigy kinyomása",
+          "amount": 1500,
+          "from": false
+        },
+        {
+          "name": "Fülszőrszedés, tisztítás",
+          "amount": 1500,
+          "from": false
+        },
+        {
+          "name": "Egészségügyi nyírás",
+          "amount": 2000,
+          "from": false
+        }
+      ]
+    }
+  ]
+}

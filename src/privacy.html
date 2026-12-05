@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adatkezelés – Tip-Top Tapik Kutyakozmetika</title>
 <meta name="description" content="Adatkezelési tájékoztató – Tip-Top Tapik Kutyakozmetika.">
+<meta name="theme-color" content="#411827">
 {{ROBOTS_META}}
 <link rel="canonical" href="{{BASE_URL}}adatkezeles.html">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
@@ -12,11 +13,81 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main>
-<h1>Adatkezelés</h1>
-<p>Kapcsolat: <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>, <a href="{{PHONE_HREF}}">{{PHONE}}</a></p>
-<p><a href="index.html">Vissza a főoldalra</a></p>
+<header class="nav">
+<a class="brand" href="index.html"><img src="assets/img/favicon.png" alt="" width="44" height="44">Tip-Top Tapik</a>
+<button class="menu-toggle" type="button" aria-controls="menu" aria-expanded="false" aria-label="Menü"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></button>
+<nav id="menu" class="menu" aria-label="Fő menü">
+<a href="index.html#arak">Árak</a>
+<a href="index.html#galeria">Galéria</a>
+<a href="index.html#rolam">Rólam</a>
+<a href="index.html#kapcsolat">Kapcsolat</a>
+<a class="cta" href="index.html#kapcsolat">Időpontot kérek</a>
+</nav>
+</header>
+<main class="legal">
+<p><mark class="todo">Tervezet – Timinek jóvá kell hagynia.</mark></p>
+<h1>Adatkezelési tájékoztató</h1>
+<p class="lead">Röviden és érthetően arról, mi történik az adataiddal, ha írsz nekem.</p>
+
+<h2>Ki kezeli az adataidat?</h2>
+<p>Ottinger Tímea (Tip-Top Tapik Kutyakozmetika), {{ADDRESS}}<br>E-mail: <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>, telefon: <a href="{{PHONE_HREF}}">{{PHONE}}</a></p>
+
+<h2>Milyen adatokat kezelek?</h2>
+<p>Amit a kapcsolati űrlapon megadsz:</p>
+<ul>
+<li>a neved,</li>
+<li>az e-mail címed vagy a telefonszámod,</li>
+<li>a kutyusod fajtáját és méretét, ha megadod,</li>
+<li>az üzeneted.</li>
+</ul>
+
+<h2>Mire használom?</h2>
+<p>Csak arra, hogy válaszoljak neked, és egyeztessük az időpontot. Hírlevelet nem küldök, az adataidat nem adom tovább.</p>
+
+<h2>Milyen jogalapon?</h2>
+<p>A hozzájárulásod alapján (GDPR 6. cikk (1) bekezdés a) pont), amit az űrlap elküldésével adsz meg. A hozzájárulásodat bármikor visszavonhatod egy e-maillel.</p>
+
+<h2>Meddig őrzöm?</h2>
+<p>Legfeljebb 1 évig, utána törlöm. Ha kéred, előbb is.</p>
+
+<h2>Ki fér hozzá?</h2>
+<p>Csak én. Az űrlap üzenete e-mailben érkezik hozzám, ehhez a Google szolgáltatásait (Gmail) használom.</p>
+
+<h2>Sütik és térkép</h2>
+<p>Az oldal nem használ sütiket, és nem méri a látogatottságot. A Google-térkép csak akkor töltődik be, ha a „Térkép betöltése (Google)” gombra kattintasz. Ekkor a Google a saját szabályai szerint kezeli az adataidat.</p>
+
+<h2>Milyen jogaid vannak?</h2>
+<p>Kérheted, hogy:</p>
+<ul>
+<li>megmondjam, milyen adatot tárolok rólad,</li>
+<li>kijavítsam, ha valami hibás,</li>
+<li>töröljem az adataidat,</li>
+<li>korlátozzam a kezelésüket,</li>
+<li>kiadjam őket géppel olvasható formában.</li>
+</ul>
+<p>Ehhez elég egy e-mail a <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> címre. Legfeljebb egy hónapon belül válaszolok.</p>
+
+<h2>Hová fordulhatsz panasszal?</h2>
+<p>Nemzeti Adatvédelmi és Információszabadság Hatóság (NAIH)<br>1055 Budapest, Falk Miksa utca 9–11.<br>Postacím: 1363 Budapest, Pf. 9.<br>Telefon: +36 1 391 1400<br>Honlap: <a href="https://naih.hu" target="_blank" rel="noopener">naih.hu</a></p>
+<p>Bírósághoz is fordulhatsz.</p>
+
+<h2 id="impresszum">Szolgáltatói adatok (impresszum)</h2>
+<dl class="facts">
+<dt>Szolgáltató</dt><dd>Ottinger Tímea – Tip-Top Tapik Kutyakozmetika</dd>
+<dt>Cím</dt><dd>{{ADDRESS}}</dd>
+<dt>E-mail</dt><dd><a href="mailto:{{EMAIL}}">{{EMAIL}}</a></dd>
+<dt>Telefon</dt><dd><a href="{{PHONE_HREF}}">{{PHONE}}</a></dd>
+<dt>Nyilvántartási szám</dt><dd><mark class="todo">Kitöltendő: nyilvántartási szám</mark></dd>
+<dt>Adószám</dt><dd><mark class="todo">Kitöltendő: adószám</mark></dd>
+<dt>Tárhelyszolgáltató</dt><dd>GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA</dd>
+</dl>
 </main>
-<footer><p>© {{YEAR}} Tip-Top Tapik Kutyakozmetika</p></footer>
+<footer class="foot">
+<p class="giant">Tip-Top Tapik</p>
+<div class="frow">
+<p>© {{YEAR}} Tip-Top Tapik Kutyakozmetika</p>
+<div class="flinks"><a href="{{FACEBOOK}}" target="_blank" rel="noopener">Facebook</a><a href="{{INSTAGRAM}}" target="_blank" rel="noopener">Instagram</a><a href="adatkezeles.html" aria-current="page">Adatkezelés</a></div>
+</div>
+</footer>
 </body>
 </html>

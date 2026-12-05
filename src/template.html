@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tip-Top Tapik Kutyakozmetika – Budapest XV.</title>
 <meta name="description" content="Kutyakozmetika Ottinger Tímeától Budapest XV. kerületében: fürdetés, nyírás, trimmelés kis és nagy kutyáknak, cicáknak is.">
+<meta name="theme-color" content="#411827">
 {{ROBOTS_META}}
 <link rel="canonical" href="{{BASE_URL}}">
 <meta property="og:type" content="website">
@@ -23,20 +24,107 @@
 {{JSON_LD}}
 </head>
 <body>
+<header class="nav">
+<a class="brand" href="#kezdo"><img src="assets/img/favicon.png" alt="" width="44" height="44">Tip-Top Tapik</a>
+<button class="menu-toggle" type="button" aria-controls="menu" aria-expanded="false" aria-label="Menü"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></button>
+<nav id="menu" class="menu" aria-label="Fő menü">
+<a href="#arak">Árak</a>
+<a href="#galeria">Galéria</a>
+<a href="#rolam">Rólam</a>
+<a href="#kapcsolat">Kapcsolat</a>
+<a class="cta" href="#kapcsolat">Időpontot kérek</a>
+</nav>
+</header>
 <main>
-<h1>TIP-TOP TAPIK</h1>
-<p>Kutyakozmetika Ottinger Tímeától</p>
-<div class="phead"><h2 class="serif">Árak</h2><div class="pside">{{SIZE_SWITCH}}</div></div>
-{{PRICES}}
+<section id="kezdo" class="hero">
+<h1 class="ttl"><span class="t1">Tip-Top</span> <span class="t2">Tapik</span></h1>
+<p class="sub">Kutyakozmetika Ottinger Tímeától</p>
+<picture class="dog"><source type="image/webp" srcset="assets/img/dog.webp"><img src="assets/img/dog.png" alt="" width="379" height="538" fetchpriority="high"></picture>
+<div class="corner">
+<p>Fürdetés, nyírás és trimmelés kis és nagy kutyáknak. Cicákat is vállalok.</p>
+<a class="round" href="#kapcsolat" aria-label="Időpontot kérek"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 14L14 6M7 6h7v7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+<div class="mcta"><a class="btn btn-primary" href="#kapcsolat">Időpontot kérek</a><a class="btn btn-ghost" href="{{PHONE_HREF}}">Hívás: {{PHONE}}</a></div>
+</div>
+</section>
+<section id="arak" class="s prices"><div class="phead"><h2 class="serif">Árak</h2><div class="pside">{{SIZE_SWITCH}}<p class="breeds" data-breeds='["Például shih-tzu, yorkshire terrier, bolognese","Például puli, basset hound, cocker spániel","Például boxer, németjuhász, golden retriever"]'>Például shih-tzu, yorkshire terrier, bolognese</p></div></div>{{PRICES}}</section>
 {{GALLERY}}
-<form id="contact-form" data-endpoint="{{FORM_ENDPOINT}}"></form>
-<p><a href="{{PHONE_HREF}}">{{PHONE}}</a> <a href="mailto:{{EMAIL}}">{{EMAIL}}</a></p>
-<address>{{ADDRESS}}</address>
-<p><a href="{{MAPS_GOOGLE}}">Google Térkép</a> <a href="{{MAPS_APPLE}}">Apple Térkép</a></p>
-<div id="map" data-src="{{MAP_EMBED}}"></div>
-<p><a href="{{FACEBOOK}}">Facebook</a> <a href="{{INSTAGRAM}}">Instagram</a></p>
+<section id="rolam" class="s about">
+<h2 class="vh">Rólam</h2>
+<div class="agrid">
+<blockquote class="q">Nálunk minden kutya királyi bánásmódban részesül.</blockquote>
+<div class="atext">
+<img class="logo" src="assets/img/logo.jpg" alt="Tip-Top Tapik Kutyakozmetika logó" width="120" height="120" loading="lazy" decoding="async">
+<p>A fürdetéstől a nyírásig mindent vállalok, hogy a kutyusod ne csak tiszta, de boldog is legyen. Nyugodt, barátságos környezetben dolgozom, hogy a kozmetika mindenkinek stresszmentes legyen.</p>
+<p>A kedvenced egészsége és jó közérzete mindig az első. Bízd rám, és mosolyogva mentek haza.</p>
+<p class="sig">Ottinger Tímea, kutyakozmetikus</p>
+</div>
+</div>
+</section>
+<section id="kapcsolat" class="s contact">
+<div class="cgrid">
+<div class="cinfo">
+<h2 id="kapcsolat-cim" class="serif">Írj nekem</h2>
+<p class="clead">Írd meg, milyen kutyusod van, és hamarosan jelentkezem egy időponttal.</p>
+<a class="lg" href="{{PHONE_HREF}}">{{PHONE}}</a>
+<a class="lg" href="mailto:{{EMAIL}}">{{EMAIL}}</a>
+<div class="soc"><a href="{{FACEBOOK}}" target="_blank" rel="noopener">Facebook</a><a href="{{INSTAGRAM}}" target="_blank" rel="noopener">Instagram</a></div>
+</div>
+<form id="contact-form" class="form" data-endpoint="{{FORM_ENDPOINT}}" novalidate aria-labelledby="kapcsolat-cim">
+<div class="field">
+<label for="f-name">Neved</label>
+<input id="f-name" name="name" type="text" required maxlength="100" autocomplete="name" aria-describedby="f-name-error">
+<p class="field-error" id="f-name-error"></p>
+</div>
+<div class="field">
+<label for="f-contact">E-mail vagy telefonszám</label>
+<input id="f-contact" name="contact" type="text" required maxlength="150" aria-describedby="f-contact-error">
+<p class="field-error" id="f-contact-error"></p>
+</div>
+<div class="field">
+<label for="f-dog">Kutyus fajtája és mérete</label>
+<input id="f-dog" name="dog" type="text" maxlength="150" aria-describedby="f-dog-error">
+<p class="field-error" id="f-dog-error"></p>
+</div>
+<div class="field">
+<label for="f-message">Üzenet</label>
+<textarea id="f-message" name="message" required maxlength="3000" aria-describedby="f-message-error"></textarea>
+<p class="field-error" id="f-message-error"></p>
+</div>
+<div class="hp" aria-hidden="true"><label for="f-website">Ezt a mezőt hagyd üresen</label><input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+<button class="send" type="submit">Küldés</button>
+<p class="form-status" role="status"></p>
+<p class="form-note">Az adataidat csak a válaszhoz használom. Részletek: <a href="adatkezeles.html">adatkezelési tájékoztató</a>.</p>
+</form>
+<div class="place">
+<div class="place-info">
+<h3 class="tl">Cím</h3>
+<div>
+<p class="addr">{{ADDRESS}}</p>
+<p class="hours">Időpont egyeztetés alapján</p>
+<div class="place-links">
+<a class="maps-primary" href="{{MAPS_GOOGLE}}" data-google="{{MAPS_GOOGLE}}" data-apple="{{MAPS_APPLE}}" target="_blank" rel="noopener">Útvonaltervezés</a>
+<a class="maps-secondary" href="{{MAPS_APPLE}}" target="_blank" rel="noopener">Megnyitás Apple Térképen</a>
+</div>
+</div>
+</div>
+<div class="map-embed" data-src="{{MAP_EMBED}}">
+<div class="map-ph">
+<svg class="pin" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5s-7-6.1-7-11.6a7 7 0 0 1 14 0c0 5.5-7 11.6-7 11.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="9.8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+<p aria-hidden="true">{{ADDRESS}}</p>
+<button type="button" class="map-load">Térkép betöltése (Google)</button>
+</div>
+</div>
+</div>
+</div>
+</section>
 </main>
-<footer><p>© {{YEAR}} Tip-Top Tapik Kutyakozmetika · <a href="adatkezeles.html">Adatkezelés</a></p></footer>
+<footer class="foot">
+<p class="giant">Tip-Top Tapik</p>
+<div class="frow">
+<p>© {{YEAR}} Tip-Top Tapik Kutyakozmetika</p>
+<div class="flinks"><a href="{{FACEBOOK}}" target="_blank" rel="noopener">Facebook</a><a href="{{INSTAGRAM}}" target="_blank" rel="noopener">Instagram</a><a href="adatkezeles.html">Adatkezelés</a></div>
+</div>
+</footer>
 <script type="module" src="js/helpers.js"></script>
 </body>
 </html>

@@ -38,7 +38,14 @@ export function serve(dir, port = 0) {
   const root = path.resolve(dir);
   const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method Not Allowed');
-    const file = resolveInside(root, new URL(req.url, 'http://localhost').pathname);
+    // A target such as "http://[" cannot be parsed; throwing here would be an unhandled rejection.
+    let pathname;
+    try {
+      pathname = new URL(req.url, 'http://localhost').pathname;
+    } catch {
+      return send(res, 400, 'Bad Request');
+    }
+    const file = resolveInside(root, pathname);
     if (!file) return send(res, 404, 'Not Found');
     try {
       const stat = await fs.stat(file);

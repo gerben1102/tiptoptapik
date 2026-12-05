@@ -131,15 +131,20 @@ function galHandleMessage(st, thread, message) {
   var entry = st.retry[id];
   var driveIds = entry ? entry.driveIds.slice() : []; // reuse the files of an earlier attempt
   var firstAt = entry ? entry.firstAt : new Date().toISOString();
+  var uploads;
   try {
     var folder = DriveApp.getFolderById(cfgRequire('TEMP_FOLDER_ID'));
-    var uploads = picked.accepted.map(function (a, i) {
+    uploads = picked.accepted.map(function (a, i) {
       var mime = galMime(a);
-      if (!driveIds[i]) {
-        var file = folder.createFile(a.att.copyBlob().setContentType(mime));
-        driveIds[i] = file.getId();
-        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      var file;
+      if (driveIds[i]) {
+        file = DriveApp.getFileById(driveIds[i]);
+      } else {
+        file = folder.createFile(a.att.copyBlob().setContentType(mime));
+        driveIds[i] = file.getId(); // recorded at once so a later failure cannot orphan the file
       }
+      // Always (re)applied: a reused file may have failed before its sharing was set. Idempotent.
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       return {
         id: makeUploadId(dateIso, id, i),
         url: 'https://drive.google.com/uc?export=download&id=' + driveIds[i],
@@ -149,15 +154,6 @@ function galHandleMessage(st, thread, message) {
       };
     });
     ghDispatchGallery(uploads);
-    st.pending.push({
-      messageId: id,
-      to: to,
-      ids: uploads.map(function (u) { return u.id; }),
-      rejected: picked.rejected,
-      driveIds: driveIds,
-      at: new Date().toISOString(),
-    });
-    galCommit(st, id, { PENDING_UPLOADS: JSON.stringify(st.pending) });
   } catch (e) {
     if (Date.now() - Date.parse(firstAt) >= GAL_RETRY_GIVE_UP_MS) {
       var failed = galleryReply('failed', {});
@@ -173,6 +169,17 @@ function galHandleMessage(st, thread, message) {
     }
     return;
   }
+  // Outside the catch above: a failing write is not a dispatch failure. It propagates to galRun's
+  // per-message handler; the next run re-dispatches the same deterministic ids and the pipeline dedupes.
+  st.pending.push({
+    messageId: id,
+    to: to,
+    ids: uploads.map(function (u) { return u.id; }),
+    rejected: picked.rejected,
+    driveIds: driveIds,
+    at: new Date().toISOString(),
+  });
+  galCommit(st, id, { PENDING_UPLOADS: JSON.stringify(st.pending) });
   galApplyLabel(thread, GAL_LABEL_OK);
 }
 

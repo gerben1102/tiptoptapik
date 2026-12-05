@@ -189,6 +189,50 @@ test('dispatch failing past 2 hours: one failed reply, files trashed, message pr
   assert.ok(env.mail.sent.length >= 1 && env.mail.sent.every((m) => m.to === DEV));
 });
 
+test('a reused file gets its sharing re-applied before the retry dispatch', () => {
+  const env = createEnv();
+  env.addMail(galleryMail({ attachments: [photo('a.jpg')] }));
+  env.drive.failSharing = 1;
+  env.ctx.processGalleryEmails();
+  assert.equal(env.github.dispatches.length, 0);
+  assert.equal(env.callsOf('Folder.createFile').length, 1);
+  assert.equal([...env.drive.files.values()][0].sharing, null);
+  env.ctx.processGalleryEmails();
+  assert.equal(env.callsOf('Folder.createFile').length, 1, 'file reused');
+  assert.equal(env.github.dispatches.length, 1);
+  assert.deepEqual([...env.drive.files.values()][0].sharing, ['ANYONE_WITH_LINK', 'VIEW']);
+  assert.equal(env.callsOf('File.setSharing').length, 2);
+});
+
+test('a failing properties write after a successful dispatch is not treated as a dispatch failure', () => {
+  const env = createEnv();
+  env.addMail(galleryMail());
+  const big = 'y'.repeat(9 * 1024);
+  env.props.PENDING_UPLOADS = JSON.stringify([{ pad: big }]); // the new entry no longer fits: setProperties throws
+  env.ctx.processGalleryEmails();
+  assert.equal(env.github.dispatches.length, 1);
+  assert.equal(env.props.GALLERY_RETRY, undefined, 'no retry entry');
+  assert.equal(env.trashedFiles().length, 0);
+  assert.equal(env.gmail.sent.length, 0, 'no give-up reply');
+  assert.equal(env.props.PROCESSED_MESSAGE_IDS, undefined);
+  assert.ok(env.mail.sent.some((m) => m.to === DEV));
+});
+
+test('pending entries older than 3 days whose reply keeps failing are dropped, files trashed, dev told', () => {
+  const env = createEnv();
+  env.addMail(galleryMail());
+  env.ctx.processGalleryEmails();
+  env.setGallery(payload(env).client_payload.uploads.map((u) => u.id));
+  env.gmail.failSend = true;
+  env.ctx.checkPendingUploads();
+  assert.equal(JSON.parse(env.props.PENDING_UPLOADS).length, 1, 'kept for a retry while young');
+  env.advance(4 * 24 * HOUR);
+  env.ctx.checkPendingUploads();
+  assert.deepEqual(JSON.parse(env.props.PENDING_UPLOADS), []);
+  assert.equal(env.trashedFiles().length, 2);
+  assert.ok(env.mail.sent.some((m) => m.to === DEV && /mail|send/.test(m.body)));
+});
+
 test('a failing label after the dispatch does not cause a second dispatch or duplicate replies', () => {
   const env = createEnv();
   env.addMail(galleryMail());

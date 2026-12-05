@@ -123,13 +123,17 @@ export function createEnv(opts = {}) {
   };
 
   // ---- Drive ----
-  env.drive = { files: new Map(), folders: new Map([['folder-temp', {}]]) };
+  env.drive = { failSharing: 0, files: new Map(), folders: new Map([['folder-temp', {}]]) };
   const fileFake = (st) => ({
     getId: () => st.id,
     getName: () => st.name,
     isTrashed: () => st.trashed,
     getDateCreated: () => new RealDate(st.created),
-    setSharing: (a, p) => { rec('File.setSharing', st.id, a, p); st.sharing = [a, p]; },
+    setSharing: (a, p) => {
+      rec('File.setSharing', st.id, a, p);
+      if (env.drive.failSharing > 0) { env.drive.failSharing--; throw new Error('sharing failed'); }
+      st.sharing = [a, p];
+    },
     setTrashed: (t) => { rec('File.setTrashed', st.id, t); st.trashed = t; },
   });
   const folderFake = (id) => ({

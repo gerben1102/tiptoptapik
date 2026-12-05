@@ -42,7 +42,7 @@ jobs:
           result="$(node scripts/process-upload.mjs --payload "$RUNNER_TEMP/payload.json")"
           echo "$result"
           echo "added=$(printf '%s' "$result" | jq '.added | length')" >> "$GITHUB_OUTPUT"
-          printf '%s' "$result" | jq -r '.failed[] | "Nem sikerült: \(.id) (\(.reason))"' >> "$GITHUB_STEP_SUMMARY"
+          printf '%s' "$result" | jq -r '(.failed // [])[] | "- Nem sikerült: \(.id) (\(.reason | tostring | gsub("\n"; " ")))"' >> "$GITHUB_STEP_SUMMARY"
       - name: Commit és push
         env:
           ADDED: ${{ steps.process.outputs.added }}
@@ -53,7 +53,7 @@ jobs:
           git diff --cached --quiet || git commit -m "Galéria: ${ADDED} új kép"
           for attempt in 1 2 3; do
             git pull --rebase && git push && exit 0
-            sleep 5
+            [ "$attempt" -lt 3 ] && sleep 5
           done
           echo "A push 3 próbálkozás után sem sikerült" >&2
           exit 1

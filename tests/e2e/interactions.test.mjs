@@ -91,7 +91,7 @@ test('form success', () => withPage(site.url, {}, async (p) => {
   assert.equal(await p.inputValue('[name="name"]'), '');
   assert.equal(await p.inputValue('[name="message"]'), '');
   assert.deepEqual(body, { name: 'Gazdi Géza', contact: 'geza@example.test', dog: 'máltai', message: 'Időpontot kérek.', website: '' });
-  assert.equal(await p.isDisabled('.send'), false);
+  await p.waitForFunction(() => !document.querySelector('.send').disabled);
 }));
 
 test('form error: 500, bad JSON, ok:false, network failure', async () => {
@@ -110,7 +110,7 @@ test('form error: 500, bad JSON, ok:false, network failure', async () => {
       assert.equal(await p.textContent('.form-status'), ERR_TEXT);
       assert.equal(await p.getAttribute('.form-status a', 'href'), 'tel:+36204031851');
       assert.equal(await p.inputValue('[name="name"]'), 'Gazdi Géza', 'form keeps its values on error');
-      assert.equal(await p.isDisabled('.send'), false);
+      await p.waitForFunction(() => !document.querySelector('.send').disabled);
     });
   }
 });
@@ -190,7 +190,7 @@ test('gallery arrows', () => withPage(site.url, {}, async (p) => {
   assert.equal(await prev.isDisabled(), true);
   await next.click();
   await p.waitForFunction(() => document.querySelector('#galeria .track').scrollLeft > 0);
-  assert.equal(await prev.isDisabled(), false);
+  await p.waitForFunction(() => !document.querySelector('.arrows button[data-dir="-1"]').disabled);
   for (let i = 0; i < 10 && !(await next.isDisabled()); i++) {
     const before = await p.evaluate(() => document.querySelector('#galeria .track').scrollLeft);
     await next.click();

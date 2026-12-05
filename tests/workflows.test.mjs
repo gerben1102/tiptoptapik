@@ -80,12 +80,33 @@ test('gallery.yml', () => {
   const caller = Object.entries(gallery.jobs).find(([, j]) => j.uses === './.github/workflows/deploy.yml');
   assert.ok(caller, 'deploy caller job');
   const [, cj] = caller;
-  const proc = Object.entries(gallery.jobs).find(([, j]) => j !== cj);
-  const [procName, pj] = proc;
+  const needs = [].concat(cj.needs);
+  assert.equal(needs.length, 1);
+  const procName = needs[0];
+  const pj = gallery.jobs[procName];
+  assert.ok(pj && !pj.uses, 'needs a real processing job');
   assert.equal(pj.permissions.contents, 'write');
-  assert.ok([].concat(cj.needs).includes(procName));
   assert.deepEqual(cj.permissions, { contents: 'read', pages: 'write', 'id-token': 'write' });
-  assert.ok(cj.if, 'deploy only when something was added');
+  // deploy only when something was added
+  assert.match(cj.if, new RegExp(`needs\\.${procName}\\.outputs\\.added\\s*!=\\s*'0'`));
+  const m = /^\$\{\{\s*steps\.([\w-]+)\.outputs\.added\s*\}\}$/.exec(pj.outputs.added);
+  assert.ok(m, 'added output maps to a step output');
+  const parseStep = steps(pj).find((s) => s.id === m[1]);
+  assert.ok(parseStep.run.includes('process-upload.mjs'));
+  assert.match(parseStep.run, /GITHUB_OUTPUT/);
+  assert.match(parseStep.run, /\.added \| length/);
+
+  const checkout = steps(pj).find((s) => s.uses === 'actions/checkout@v7');
+  assert.equal(checkout.with.ref, 'main');
+  const commit = steps(pj).find((s) => s.run?.includes('git commit'));
+  assert.ok(commit.run.includes("user.name 'github-actions[bot]'"));
+  assert.ok(commit.run.includes("user.email '41898282+github-actions[bot]@users.noreply.github.com'"));
+  assert.ok(commit.run.includes('git add data/gallery.json images/gallery'));
+  assert.match(commit.run, /git diff --cached --quiet \|\| git commit/);
+  assert.match(commit.run, /for attempt in 1 2 3/);
+  assert.match(commit.run, /git pull --rebase && git push && exit 0/);
+  const loopEnd = commit.run.indexOf('done');
+  assert.match(commit.run.slice(loopEnd), /exit 1/);
 
   const allRuns = runs(gallery);
   const installs = allRuns.filter((r) => r.includes('apt-get install'));
@@ -101,9 +122,18 @@ test('ci.yml', () => {
   const o = on(ci);
   assert.ok('pull_request' in o);
   assert.deepEqual(o.push['branches-ignore'], ['main']);
-  const r = runs(ci).join('\n');
-  assert.match(r, /libheif-examples/);
-  assert.match(r, /npm test/);
-  assert.match(r, /npm run test:e2e/);
-  assert.match(r, /playwright install --with-deps chromium/);
+  const st = steps(ci.jobs.test);
+  const idx = (pred) => {
+    const k = st.findIndex(pred);
+    assert.ok(k >= 0, 'step missing');
+    return k;
+  };
+  const heif = idx((x) => x.run?.includes('libheif-examples') && x.run.includes('libheif-plugin-libde265'));
+  const unit = idx((x) => x.run === 'npm test');
+  const pw = idx((x) => x.run === 'npx playwright install --with-deps chromium');
+  const e2e = idx((x) => x.run === 'npm run test:e2e');
+  assert.ok(heif < unit && unit < pw && pw < e2e, 'ci step order');
+  const up = st.find((x) => x.uses === 'actions/upload-artifact@v7');
+  assert.equal(up.if, 'failure()');
+  assert.equal(up.with.path, 'test-results/');
 });

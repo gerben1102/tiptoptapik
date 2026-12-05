@@ -77,3 +77,8 @@ test('renderJsonLd cannot be broken out of by "<"', () => {
   const s = renderJsonLd(c);
   assert.equal((s.match(/<\/script>/g) || []).length, 1);
 });
+
+test('renderGallery track is a focusable labelled region (R18)', () => {
+  const h = renderGallery({ items: [{ id: 'a', caption: '', date: '2026-01-01', width: 10, height: 10 }] });
+  assert.ok(h.includes('<div class="track" tabindex="0" role="region" aria-label="Korábbi munkáim">'));
+});

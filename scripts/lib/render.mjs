@@ -72,7 +72,7 @@ export function renderGallery(gallery, limit = 30) {
     + `<button type="button" data-dir="-1" aria-label="Előző">${chev(false)}</button>`
     + `<button type="button" data-dir="1" aria-label="Következő">${chev(true)}</button>`
     + '</div></div>'
-    + `<div class="track">${figures}</div></section>`;
+    + `<div class="track" tabindex="0" role="region" aria-label="Korábbi munkáim">${figures}</div></section>`;
 }
 
 export function renderJsonLd(config) {

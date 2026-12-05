@@ -145,9 +145,9 @@ a, button { transition: opacity .2s, background-color .2s, border-color .2s, col
   padding: 96px var(--gut) 40px; overflow-y: auto;
   background: var(--ox);
   text-transform: none; letter-spacing: 0;
-  visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s;
+  visibility: hidden; opacity: 0; transition: opacity .25s, visibility 0s .25s;
 }
-.js .menu.is-open { visibility: visible; opacity: 1; }
+.js .menu.is-open { visibility: visible; opacity: 1; transition: opacity .25s, visibility 0s; }
 .js .menu > :first-child { margin-top: auto; border-top: 1px solid var(--line); }
 .js .menu > :last-child { margin-bottom: auto; }
 .js .menu a:not(.cta) {
@@ -221,10 +221,16 @@ html.js .all-sizes { display: none; }
 html:not(.js) :is(.price, .price-size, .seg, .breeds) { display: none; }
 
 /* ---------- Gallery ---------- */
-.ghead { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 24px; }
+.ghead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 24px; }
 .arrows { display: none; }
+@media (hover: hover) and (pointer: fine) { .js .arrows { display: flex; gap: 10px; } }
+.arrows button:disabled { opacity: .35; cursor: default; }
+/* Without JS the form cannot send, so a plain contact line replaces it. */
+.form-fallback { font-size: 18px; }
+.form-fallback a { text-decoration: underline; text-underline-offset: .2em; }
+html.js .form-fallback, html:not(.js) .form { display: none; }
 .arrows button {
-  display: grid; place-items: center; width: 52px; height: 52px; padding: 0;
+  display: grid; flex: none; place-items: center; width: 52px; height: 52px; padding: 0;
   border: 1px solid rgba(234, 196, 212, .5); border-radius: 50%; background: none;
 }
 .track {

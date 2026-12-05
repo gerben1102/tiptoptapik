@@ -1,0 +1,213 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { startSite } from './helpers.mjs';
+
+const ENDPOINT = 'https://form.example.test/exec';
+const OK_TEXT = 'Köszi! Hamarosan jelentkezem az időponttal kapcsolatban.';
+const ERR_TEXT = 'Most nem sikerült elküldeni, hívj a 06 20 403 1851-es számon.';
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+const WINDOWS_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+
+let browser;
+let site; // form endpoint configured
+let plain; // no endpoint
+
+before(async () => {
+  [browser, site, plain] = await Promise.all([chromium.launch(), startSite({ config: { formEndpoint: ENDPOINT } }), startSite()]);
+});
+after(async () => {
+  await browser?.close();
+  await site?.close();
+  await plain?.close();
+});
+
+// Opens a page in a fresh context; any google.com request is blocked so tests stay hermetic.
+async function open(url, { width = 1280, ...ctx } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 800 }, ...ctx });
+  await context.route(/google\.com/, (r) => r.abort());
+  const p = await context.newPage();
+  await p.goto(url);
+  return { p, context };
+}
+
+async function withPage(url, opts, fn) {
+  const { p, context } = await open(url, opts);
+  try { await fn(p); } finally { await context.close(); }
+}
+
+async function fillForm(p, over = {}) {
+  const v = { name: 'Gazdi Géza', contact: 'geza@example.test', dog: 'máltai', message: 'Időpontot kérek.', ...over };
+  for (const [k, val] of Object.entries(v)) await p.fill(`#contact-form [name="${k}"]`, val);
+}
+
+test('size switch', () => withPage(site.url, {}, async (p) => {
+  await p.click('.seg button[data-size="2"]');
+  const tile = p.locator('.tile.sized[data-group="Trimmelés"]');
+  assert.equal(await tile.locator('.price-num').textContent(), '15 000');
+  assert.equal(await tile.locator('.price-unit').textContent(), 'Ft');
+  assert.equal(await tile.locator('.price-size').textContent(), 'Nagy testű');
+  assert.match(await p.textContent('.breeds'), /golden retriever/);
+  assert.equal(await p.locator('.seg button[data-size="2"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await p.locator('.seg button[aria-pressed="true"]').count(), 1);
+}));
+
+test('maps by platform', async () => {
+  await withPage(site.url, { userAgent: IPHONE_UA }, async (p) => {
+    assert.match(await p.getAttribute('a.maps-primary', 'href'), /^https:\/\/maps\.apple\.com/);
+    assert.equal(await p.textContent('a.maps-secondary'), 'Megnyitás Google Térképen');
+    assert.match(await p.getAttribute('a.maps-secondary', 'href'), /^https:\/\/www\.google\.com\/maps/);
+  });
+  await withPage(site.url, { userAgent: WINDOWS_UA }, async (p) => {
+    assert.match(await p.getAttribute('a.maps-primary', 'href'), /^https:\/\/www\.google\.com\/maps/);
+    assert.equal(await p.textContent('a.maps-secondary'), 'Megnyitás Apple Térképen');
+    assert.match(await p.getAttribute('a.maps-secondary', 'href'), /^https:\/\/maps\.apple\.com/);
+  });
+});
+
+test('map loads only on click', () => withPage(site.url, {}, async (p) => {
+  assert.equal(await p.locator('iframe').count(), 0);
+  await p.click('.map-load');
+  assert.equal(await p.locator('iframe').count(), 1);
+  const src = await p.getAttribute('.map-embed iframe', 'src');
+  assert.equal(src, await p.getAttribute('.map-embed', 'data-src'));
+  assert.match(await p.getAttribute('.map-embed iframe', 'title'), /^Térkép/);
+  assert.ok(await p.locator('.map-embed.is-loaded').count());
+}));
+
+test('form success', () => withPage(site.url, {}, async (p) => {
+  let body;
+  await p.route(ENDPOINT, (r) => {
+    body = JSON.parse(r.request().postData());
+    assert.match(r.request().headers()['content-type'], /^text\/plain/);
+    return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' });
+  });
+  await fillForm(p);
+  await p.click('.send');
+  await p.waitForSelector('.form-status[data-state="ok"]');
+  assert.equal(await p.textContent('.form-status'), OK_TEXT);
+  assert.equal(await p.inputValue('[name="name"]'), '');
+  assert.equal(await p.inputValue('[name="message"]'), '');
+  assert.deepEqual(body, { name: 'Gazdi Géza', contact: 'geza@example.test', dog: 'máltai', message: 'Időpontot kérek.', website: '' });
+  assert.equal(await p.isDisabled('.send'), false);
+}));
+
+test('form error: 500, bad JSON, ok:false, network failure', async () => {
+  const cases = [
+    (r) => r.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: 'x' }),
+    (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'not json' }),
+    (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":false}' }),
+    (r) => r.abort(),
+  ];
+  for (const handler of cases) {
+    await withPage(site.url, {}, async (p) => {
+      await p.route(ENDPOINT, handler);
+      await fillForm(p);
+      await p.click('.send');
+      await p.waitForSelector('.form-status[data-state="error"]');
+      assert.equal(await p.textContent('.form-status'), ERR_TEXT);
+      assert.equal(await p.getAttribute('.form-status a', 'href'), 'tel:+36204031851');
+      assert.equal(await p.inputValue('[name="name"]'), 'Gazdi Géza', 'form keeps its values on error');
+      assert.equal(await p.isDisabled('.send'), false);
+    });
+  }
+});
+
+test('client validation shows errors and focuses first invalid field', () => withPage(site.url, {}, async (p) => {
+  let requests = 0;
+  await p.route(ENDPOINT, (r) => { requests++; return r.abort(); });
+  await fillForm(p, { name: '', contact: 'nem elérhetőség', message: '' });
+  await p.click('.send');
+  assert.equal(await p.getAttribute('[name="name"]', 'aria-invalid'), 'true');
+  assert.equal(await p.textContent('#f-name-error'), 'Add meg a neved.');
+  assert.equal(await p.getAttribute('[name="contact"]', 'aria-invalid'), 'true');
+  assert.equal(await p.getAttribute('[name="dog"]', 'aria-invalid'), null);
+  assert.equal(await p.evaluate(() => document.activeElement.name), 'name');
+  assert.equal(requests, 0);
+  await p.fill('[name="name"]', 'Géza');
+  await fillForm(p, { name: 'Géza', contact: '06 20 403 1851', message: 'Szia' });
+  await p.route(ENDPOINT, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' }));
+  await p.click('.send');
+  await p.waitForSelector('.form-status[data-state="ok"]');
+  assert.equal(await p.getAttribute('[name="name"]', 'aria-invalid'), null);
+  assert.equal(await p.textContent('#f-name-error'), '');
+}));
+
+test('honeypot: no request, visitor sees success', () => withPage(site.url, {}, async (p) => {
+  let requests = 0;
+  await p.route(ENDPOINT, (r) => { requests++; return r.abort(); });
+  await fillForm(p);
+  await p.evaluate(() => { document.querySelector('[name="website"]').value = 'http://spam.example.test'; });
+  await p.click('.send');
+  await p.waitForSelector('.form-status[data-state="ok"]');
+  assert.equal(await p.textContent('.form-status'), OK_TEXT);
+  assert.equal(requests, 0);
+}));
+
+test('no endpoint → mailto', () => withPage(plain.url, {}, async (p) => {
+  assert.equal(await p.getAttribute('#contact-form', 'data-endpoint'), '');
+  await fillForm(p);
+  const seen = [];
+  p.on('request', (r) => seen.push(r.url()));
+  p.on('framenavigated', (f) => seen.push(f.url()));
+  await p.click('.send');
+  await p.waitForTimeout(1000);
+  const mail = seen.find((u) => u.startsWith('mailto:'));
+  assert.ok(mail, `no mailto navigation, saw ${JSON.stringify(seen)}`);
+  const url = new URL(mail);
+  assert.equal(url.pathname, 'tiptoptapik@gmail.com');
+  assert.equal(url.searchParams.get('subject'), 'Időpontkérés – Gazdi Géza');
+  assert.match(url.searchParams.get('body'), /Időpontot kérek\./);
+}));
+
+test('menu', () => withPage(site.url, { width: 375 }, async (p) => {
+  const toggle = p.locator('.menu-toggle');
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  assert.ok(await p.locator('#menu.is-open').count());
+  assert.ok(await p.evaluate(() => document.documentElement.classList.contains('menu-open')));
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute('href')), '#arak');
+  await p.keyboard.press('Escape');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await p.locator('#menu.is-open').count(), 0);
+  assert.equal(await p.evaluate(() => document.activeElement.className), 'menu-toggle');
+  await toggle.click();
+  await p.click('#menu a[href="#galeria"]');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+}));
+
+test('gallery arrows', () => withPage(site.url, {}, async (p) => {
+  const next = p.locator('.arrows button[data-dir="1"]');
+  const prev = p.locator('.arrows button[data-dir="-1"]');
+  assert.equal(await prev.isDisabled(), true);
+  await next.click();
+  await p.waitForFunction(() => document.querySelector('#galeria .track').scrollLeft > 0);
+  assert.equal(await prev.isDisabled(), false);
+  for (let i = 0; i < 10 && !(await next.isDisabled()); i++) {
+    await next.click();
+    await p.waitForTimeout(150);
+  }
+  await p.waitForFunction(() => document.querySelector('.arrows button[data-dir="1"]').disabled);
+}));
+
+test('gallery track is a focusable labelled region', () => withPage(site.url, {}, async (p) => {
+  assert.equal(await p.getAttribute('#galeria .track', 'tabindex'), '0');
+  assert.equal(await p.getAttribute('#galeria .track', 'role'), 'region');
+}));
+
+test('gallery arrows visible for mouse users at 720px', () => withPage(site.url, { width: 720 }, async (p) => {
+  assert.equal(await p.isVisible('.arrows'), true);
+}));
+
+test('without JavaScript the fallback line shows and the form is hidden', async () => {
+  const { p, context } = await open(site.url, { javaScriptEnabled: false });
+  try {
+    assert.equal(await p.isVisible('.form-fallback'), true);
+    assert.equal(await p.isVisible('#contact-form'), false);
+  } finally { await context.close(); }
+});
+
+test('with JavaScript the fallback line is hidden and the form shows', () => withPage(site.url, {}, async (p) => {
+  assert.equal(await p.isVisible('.form-fallback'), false);
+  assert.equal(await p.isVisible('#contact-form'), true);
+}));

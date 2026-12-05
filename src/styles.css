@@ -165,7 +165,7 @@ a, button { transition: opacity .2s, background-color .2s, border-color .2s, col
 html:not(.js) .menu-toggle { display: none; }
 html:not(.js) .nav { flex-wrap: wrap; }
 html:not(.js) .menu { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; width: 100%; }
-html:not(.js) .menu a { display: inline-flex; align-items: center; min-height: 44px; }
+html:not(.js) .menu a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 html:not(.js) .menu .cta { padding: 0 16px; border: 1px solid rgba(234, 196, 212, .5); border-radius: 999px; }
 html:not(:has(#galeria)) a[href="#galeria"] { display: none; }
 
@@ -352,8 +352,8 @@ mark.todo {
     visibility: visible; opacity: 1; transition: none;
   }
   html.js .menu a:not(.cta), html:not(.js) .menu a:not(.cta) {
-    display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0; border: 0;
-    font: inherit; letter-spacing: inherit;
+    display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+    margin: 0; padding: 0; border: 0; font: inherit; letter-spacing: inherit;
   }
   html.js .menu .cta, html:not(.js) .menu .cta {
     display: inline-flex; align-items: center; height: 44px; margin: 0 0 0 4px; padding: 0 23px;

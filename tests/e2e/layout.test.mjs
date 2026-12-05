@@ -179,21 +179,23 @@ test('gallery cards use the mockup widths (250px phone, 330px desktop), 3:4, nex
   }
 });
 
-test('tap targets are at least 44px @375', async () => {
-  const { p, context } = await open(375);
-  try {
-    const small = await p.$$eval('a, button', (els) => els
-      .filter((el) => el.checkVisibility())
-      // Links inside running text are exempt (WCAG 2.5.8 "inline").
-      .filter((el) => { const para = el.closest('p'); return !para || para.textContent.trim() === el.textContent.trim(); })
-      .map((el) => ({ el, r: el.getBoundingClientRect() }))
-      .filter(({ r }) => r.width < 44 || r.height < 44)
-      .map(({ el, r }) => `${el.outerHTML.slice(0, 60)} ${Math.round(r.width)}x${Math.round(r.height)}`));
-    assert.deepEqual(small, []);
-  } finally {
-    await context.close();
-  }
-});
+for (const [label, width, options] of [['@375', 375, {}], ['@375 without JS', 375, { javaScriptEnabled: false }], ['@1280', 1280, {}]]) {
+  test(`tap targets are at least 44px ${label}`, async () => {
+    const { p, context } = await open(width, options);
+    try {
+      const small = await p.$$eval('a, button', (els) => els
+        .filter((el) => el.checkVisibility())
+        // Links inside running text are exempt (WCAG 2.5.8 "inline").
+        .filter((el) => { const para = el.closest('p'); return !para || para.textContent.trim() === el.textContent.trim(); })
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width < 44 || r.height < 44)
+        .map(({ el, r }) => `${el.outerHTML.slice(0, 60)} ${Math.round(r.width)}x${Math.round(r.height)}`));
+      assert.deepEqual(small, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
 
 test('reduced motion turns off transitions and smooth scrolling', async () => {
   const normal = await open(375);

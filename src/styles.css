@@ -234,7 +234,8 @@ html:not(.js) :is(.price, .price-size, .seg, .breeds) { display: none; }
 }
 .js .track { scrollbar-width: none; }
 .js .track::-webkit-scrollbar { display: none; }
-.track figure { flex: 0 0 min(78vw, 360px); scroll-snap-align: start; }
+/* Card widths from the mockup: 250px on phones (the next card peeks in), 330px on desktop. */
+.track figure { flex: 0 0 250px; scroll-snap-align: start; }
 .track picture { aspect-ratio: 3 / 4; overflow: hidden; border-radius: 6px; background: var(--tile); }
 .track img { width: 100%; height: 100%; object-fit: cover; }
 .track figcaption { margin-top: 10px; font-size: 14px; opacity: .8; }
@@ -333,6 +334,7 @@ mark.todo {
   h2.serif { font-size: 96px; }
   .q { font-size: 64px; }
   .maps-primary { width: auto; }
+  .track figure { flex-basis: 300px; }
 }
 
 /* ---------- Desktop ---------- */

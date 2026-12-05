@@ -163,6 +163,22 @@ test('honeypot is positioned off-screen, not display:none', async () => {
   assert.ok(!hp.displays.includes('none'));
 });
 
+test('gallery cards use the mockup widths (250px phone, 330px desktop), 3:4, next card peeking', async () => {
+  for (const [width, basis] of [[375, 250], [1280, 330]]) {
+    const { p, context } = await open(width);
+    try {
+      const cards = await p.$$eval('#galeria .track picture', (els) => els.slice(0, 2).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, width: r.width, height: r.height };
+      }));
+      assert.deepEqual(cards.map((c) => [c.width, Math.round(c.height)]), [[basis, Math.round(basis * 4 / 3)], [basis, Math.round(basis * 4 / 3)]], `@${width}`);
+      assert.ok(width - cards[1].x >= 80, `@${width}: the second card peeks in by ${width - cards[1].x}px`);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test('tap targets are at least 44px @375', async () => {
   const { p, context } = await open(375);
   try {

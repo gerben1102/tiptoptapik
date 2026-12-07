@@ -50,7 +50,7 @@ Másik út: `clasp push`. Állítsd a `.clasp.json` fájlban a `rootDir` érték
 
 A `SHEET_ID` és a `TEMP_FOLDER_ID` értékét a `setupSheet` menti el az 5. lépésben. Ne írd be kézzel.
 
-Ezeket a script maga kezeli, ne szerkeszd őket: `PENDING_UPLOADS`, `PROCESSED_MESSAGE_IDS`, `GALLERY_RETRY`, `LAST_PRICES_HASH`, `NOTIFIED_<kulcs>`, `TOKEN_REMINDED`.
+Ezeket a script maga kezeli, ne szerkeszd őket: `PENDING_UPLOADS`, `PROCESSED_MESSAGE_IDS`, `GALLERY_RETRY`, `LAST_PRICES_HASH`, `LAST_PRICES_ERROR`, `NOTIFIED_<kulcs>`, `TOKEN_REMINDED`.
 
 Ha szigorítani akarod a galériát (spec 4.1), két opcionális tulajdonság van. Üresen vagy hiányozva kikapcsoltak:
 - `GALLERY_ALLOWED_SENDERS`: vesszővel elválasztott feladócímek. Csak ezekről fogad el levelet.
@@ -64,14 +64,15 @@ Amelyik levél nem felel meg, azt a script szó nélkül kihagyja.
 2. Kattints a „Futtatás” (Run) gombra.
 3. Megjelenik az „Engedélyezés szükséges” ablak. Válaszd az „Engedélyek áttekintése” lehetőséget, és lépj be Timi fiókjával.
 4. Ha azt írja a Google, hogy „A Google nem ellenőrizte ezt az alkalmazást”, az normális egy saját scriptnél. Kattints az „Advanced (Speciális)” gombra, majd a „Go to Tip-Top Tapik weboldal (unsafe)” hivatkozásra.
-5. Olvasd fel Timinek az alábbi magyarázatot, majd válaszd az „Allow (Engedélyezés)” gombot.
+5. Olvasd fel Timinek a magyarázatot (lásd lent, „Mit mondj Timinek az engedélyekről”), majd válaszd az „Allow (Engedélyezés)” gombot.
 6. A futás után a „Végrehajtási napló” kiírja a létrehozott táblázat címét. A `setupSheet` létrehozza a „Tip-Top Tapik – Árak” táblázatot és az ideiglenes képmappát a Google Drive-on.
+7. Nyisd meg a táblázatot, és nézd meg az „Árak” lap D1 cellájában: „-tól” áll-e (nem hibaüzenet). Ha nem, írd be kézzel.
 
 ### Mit mondj Timinek az engedélyekről
 
 A Google képernyőjén ez áll majd: „Elolvashatja, elküldheti és véglegesen törölheti az összes e-mailt.” Ez ijesztően hangzik, ezért érdemes elmagyarázni:
 
-„A script csak a „Galéria” tárgyú leveleket nézi meg. Megcímkézi őket, és elküldi a rövid válaszleveleket. Más leveledet nem olvassa és nem módosítja. A Gmail-hozzáférést az Apps Script csak ebben a széles formában tudja kérni, ennél szűkebb nincs.”
+„A script csak a beérkező levelek tárgyát nézi meg, és kizárólag a *Galéria* tárgyúakat dolgozza fel: megcímkézi őket, és elküldi a rövid válaszleveleket. A többi levelet nem módosítja. A Gmail-hozzáférést az Apps Script csak ebben a széles formában tudja kérni, ennél szűkebb nincs.”
 
 A többi engedély ezekre kell:
 - **Google Drive:** a képek ideiglenes másolatai. Egy nap után a script törli őket.

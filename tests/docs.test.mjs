@@ -19,7 +19,7 @@ for (const name of FUNCTIONS) {
 
 for (const name of PROPERTIES) {
   test(`beallitas.md mentions the property ${name}, and it exists in apps-script/`, () => {
-    assert.ok(guide.includes(name), `${name} missing from docs/beallitas.md`);
+    assert.match(guide, new RegExp(`\\b${name}\\b`), `${name} missing from docs/beallitas.md`);
     assert.ok(source.includes(`'${name}'`), `'${name}' missing from apps-script/`);
   });
 }

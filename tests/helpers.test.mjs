@@ -64,3 +64,25 @@ test('buildMailto contains subject and body', () => {
   for (const s of ['Bodza Gazdi', 'gazdi@example.test', 'máltai', 'Időpontot kérnék.']) assert.ok(body.includes(s), s);
   assert.ok(!m.includes(' ') && !m.includes('\n'));
 });
+
+// ---- client/server parity (R9, R25) ----
+import { createRequire } from 'node:module';
+import { LIMITS } from '../src/js/helpers.js';
+const serverCore = createRequire(import.meta.url)('../apps-script/Core.js');
+
+test('client and server validateContact share limits and required/too-long messages', () => {
+  const ok = { name: 'Anna', contact: 'anna@example.com', dog: 'Bodri', message: 'Szia' };
+  assert.deepEqual(Object.keys(LIMITS).sort(), ['contact', 'dog', 'message', 'name']);
+  for (const k of Object.keys(LIMITS)) {
+    // the server checks presence and length only; the contact format is the client's courtesy
+    const atLimit = k === 'contact' ? 'a@' + 'b'.repeat(LIMITS[k] - 5) + '.hu' : 'x'.repeat(LIMITS[k]);
+    assert.equal(atLimit.length, LIMITS[k]);
+    for (const value of ['', atLimit, atLimit + 'x']) {
+      const d = { ...ok, [k]: value };
+      const c = validateContact(d);
+      const s = serverCore.validateContact(d);
+      assert.equal(s.ok, c.ok, `${k} (${value.length}): ok`);
+      assert.equal(s.errors[k], c.errors[k], `${k} (${value.length}): message`);
+    }
+  }
+});

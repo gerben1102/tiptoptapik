@@ -4,14 +4,15 @@ const MAX_CAPTION = 120;
 
 export function makeEntry({ id, caption, date, width, height }) {
   let c = String(caption ?? '').replace(/\s+/g, ' ').trim();
-  if (c.length > MAX_CAPTION) {
-    let cut = c.slice(0, MAX_CAPTION);
+  const chars = Array.from(c); // kódpontokat számolunk, mint az Apps Script, így az emoji nem vágódik ketté
+  if (chars.length > MAX_CAPTION) {
+    let cut = chars.slice(0, MAX_CAPTION);
     // Szóhatáron vágunk, kivéve ha az egész egyetlen szó, vagy a vágás pont szóhatárra esett.
-    if (!/\s/.test(c[MAX_CAPTION])) {
+    if (!/\s/.test(chars[MAX_CAPTION])) {
       const sp = cut.lastIndexOf(' ');
       if (sp > 0) cut = cut.slice(0, sp);
     }
-    c = cut.trimEnd().replace(/[,;:.\-–]+$/, '') + '…';
+    c = cut.join('').trimEnd().replace(/[,;:.\-–]+$/, '') + '…';
   }
   return { id, caption: c, date, width, height };
 }

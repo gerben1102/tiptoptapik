@@ -78,7 +78,7 @@ async function download(upload, fetchImpl) {
   return { buf, ct };
 }
 
-function validate(u) {
+export function validate(u) {
   if (!u || typeof u.id !== 'string' || !ID_RE.test(u.id)) return false;
   if (typeof u.date !== 'string' || !DATE_RE.test(u.date)) return false;
   try {

@@ -34,6 +34,19 @@ test('makeEntry trims long caption at word boundary', () => {
   assert.ok(!e.caption.includes(' …'));
 });
 
+test('makeEntry counts code points, so an emoji is never split', () => {
+  const caption = '🐶'.repeat(119) + ' vége';
+  const e = makeEntry({ ...base, caption });
+  assert.equal(Array.from(e.caption).length, 120);
+  assert.ok(e.caption.endsWith('…'));
+  assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])/.test(e.caption), 'no lone surrogate');
+  const exact = '🐶'.repeat(120);
+  assert.equal(makeEntry({ ...base, caption: exact }).caption, exact, '120 code points fit');
+  const one = '🐶'.repeat(130);
+  const cutOne = makeEntry({ ...base, caption: one }).caption;
+  assert.equal(cutOne, '🐶'.repeat(120) + '…', 'a single long word is cut mid-word, but never mid-emoji');
+});
+
 test('makeEntry trims whitespace and keeps short captions', () => {
   assert.equal(makeEntry({ ...base, caption: '  Szia  ' }).caption, 'Szia');
   assert.equal(makeEntry({ ...base, caption: '' }).caption, '');

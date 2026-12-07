@@ -15,6 +15,8 @@ function initMenu() {
     toggle.setAttribute('aria-expanded', String(open));
     menu.classList.toggle('is-open', open);
     root.classList.toggle('menu-open', open);
+    // Keeps Tab inside the overlay: the page behind it is not reachable while it is open.
+    for (const el of $$('main, footer')) el.inert = open;
     if (open) $('a', menu)?.focus();
     else if (focus) toggle.focus();
   };
@@ -164,6 +166,7 @@ function initContactForm() {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ ...data, website }),
+        signal: AbortSignal.timeout(20000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();

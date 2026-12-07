@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   formatAmount, priceParts, formatPrice, renderPrices, renderSizeSwitch, renderGallery, renderJsonLd,
 } from '../scripts/lib/render.mjs';
+import { variantPaths } from '../scripts/lib/gallery.mjs';
 
 const seed = JSON.parse(readFileSync(new URL('../data/prices.json', import.meta.url), 'utf8'));
 const config = JSON.parse(readFileSync(new URL('../site.config.json', import.meta.url), 'utf8'));
@@ -58,6 +59,13 @@ test('renderGallery escapes captions, srcset, lazy, alt fallback', () => {
   assert.ok(h.includes('alt="Timi munkája"'));
   assert.equal((h.match(/<figcaption/g) || []).length, 1);
   assert.ok(h.startsWith('<section id="galeria" class="s gallery">'));
+});
+test('renderGallery image paths equal variantPaths(id)', () => {
+  const h = renderGallery({ items: [{ id: '2026-12-01-ab12', caption: '', date: '2026-12-01', width: 1600, height: 1200 }] });
+  const p = variantPaths('2026-12-01-ab12');
+  assert.ok(h.includes(`srcset="${p.webp[480]} 480w, ${p.webp[960]} 960w, ${p.webp[1600]} 1600w"`));
+  assert.ok(h.includes(`src="${p.jpg}"`));
+  assert.match(h, /sizes="\(max-width: 720px\) 80vw, 420px"/);
 });
 test('renderGallery respects limit', () => {
   const items = Array.from({ length: 35 }, (_, i) => ({ id: `p${i}`, caption: '', date: '2026-01-01', width: 800, height: 600 }));

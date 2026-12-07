@@ -37,6 +37,8 @@ export async function build({ root = process.cwd(), outDir = 'dist', config } = 
     throw new Error(`Refusing to build into ${out}: it is the project root or one of its ancestors`);
   }
   config = config ?? await readJson(path.join(root, 'site.config.json'));
+  // Every absolute URL is baseUrl + a path, so baseUrl must end with "/".
+  if (!config.baseUrl.endsWith('/')) config = { ...config, baseUrl: config.baseUrl + '/' };
   const prices = await readJson(path.join(root, 'data/prices.json'));
   const gallery = await readJson(path.join(root, 'data/gallery.json'));
   const b = config.business;

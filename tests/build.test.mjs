@@ -42,6 +42,18 @@ test('indexable=true → canonical, og:url, sitemap, robots', () => withBuild({ 
   assert.ok(read('sitemap.xml').includes('<loc>https://example.hu/</loc>'));
 }));
 
+for (const [label, baseUrl] of [['with', 'https://example.hu/sub/'], ['without', 'https://example.hu/sub']]) {
+  test(`baseUrl ${label} a trailing slash gives the same canonical, og and sitemap URLs`, () => withBuild({ indexable: true, baseUrl }, ({ read }) => {
+    const html = read('index.html');
+    assert.ok(html.includes('<link rel="canonical" href="https://example.hu/sub/">'));
+    assert.ok(html.includes('<meta property="og:url" content="https://example.hu/sub/">'));
+    assert.ok(html.includes('https://example.hu/sub/assets/img/og.jpg'));
+    assert.ok(read('adatkezeles.html').includes('href="https://example.hu/sub/adatkezeles.html"'));
+    assert.ok(read('robots.txt').includes('Sitemap: https://example.hu/sub/sitemap.xml\n'));
+    assert.ok(read('sitemap.xml').includes('<loc>https://example.hu/sub/</loc>'));
+  }));
+}
+
 test('no third-party URLs loaded on page load', () => withBuild({}, ({ read }) => {
   const html = read('index.html');
   assert.ok(!/fonts\.googleapis|fonts\.gstatic|googletagmanager/.test(html));

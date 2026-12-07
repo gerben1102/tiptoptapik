@@ -175,9 +175,20 @@ test('menu', () => withPage(site.url, { width: 375 }, async (p) => {
   assert.ok(await p.locator('#menu.is-open').count());
   assert.ok(await p.evaluate(() => document.documentElement.classList.contains('menu-open')));
   assert.equal(await p.evaluate(() => document.activeElement.getAttribute('href')), '#arak');
+  // Focus stays in the open menu: Tab never lands in the page behind it. The only stops are the
+  // menu, its toggle and the brand link (all in the header, above the overlay), or the browser itself.
+  for (let i = 0; i < 12; i++) {
+    await p.keyboard.press('Tab');
+    assert.ok(await p.evaluate(() => {
+      const a = document.activeElement;
+      return a === document.body || !!a.closest('header.nav');
+    }), `Tab ${i + 1} left the menu`);
+  }
+  assert.equal(await p.evaluate(() => document.querySelector('main').inert && document.querySelector('footer').inert), true);
   await p.keyboard.press('Escape');
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
   assert.equal(await p.locator('#menu.is-open').count(), 0);
+  assert.equal(await p.evaluate(() => document.querySelector('main').inert || document.querySelector('footer').inert), false);
   assert.equal(await p.evaluate(() => document.activeElement.className), 'menu-toggle');
   await toggle.click();
   await p.click('#menu a[href="#galeria"]');

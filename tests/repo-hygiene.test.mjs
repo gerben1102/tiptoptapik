@@ -7,7 +7,12 @@ const root = new URL('..', import.meta.url).pathname;
 const SKIP = /\.(png|jpe?g|webp|gif|avif|ico|woff2?|ttf|otf|pdf)$/i;
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' })
   .split('\n').filter((f) => f && !SKIP.test(f));
-const read = (f) => { try { return readFileSync(root + f, 'utf8'); } catch { return ''; } };
+const read = (f) => {
+  try { return readFileSync(root + f, 'utf8'); } catch (e) {
+    if (e.code === 'ENOENT') return ''; // listed by git but deleted in the working tree
+    throw e;
+  }
+};
 
 const TOKENS = [/ghp_[A-Za-z0-9]{36}/, /github_pat_[A-Za-z0-9_]{22,}/, /AKIA[0-9A-Z]{16}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;

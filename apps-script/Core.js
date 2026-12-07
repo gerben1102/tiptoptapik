@@ -17,7 +17,7 @@ function normalizeText(s) {
 }
 
 function isGallerySubject(subject) {
-  return normalizeText(subject).indexOf('galeria') !== -1;
+  return /(^|[^a-z0-9])galeria($|[^a-z0-9])/.test(normalizeText(subject)); // the whole word, not "galériában"
 }
 
 // ---- Gallery mail ----
@@ -46,11 +46,14 @@ var CORE_CUT_INLINE = [
   /küldve (az? )?(iphone|ipad|android|samsung|telefon)/i,
 ];
 
+var CORE_PLACEHOLDER = /^\s*\[(image|kép): [^\]]*\]\s*$/i;
+
 function extractCaption(body) {
   var lines = String(body == null ? '' : body).replace(/\r\n?/g, '\n').split('\n');
   var kept = [];
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i];
+    if (CORE_PLACEHOLDER.test(line)) continue; // Gmail's "[image: IMG_1.jpg]" stand-ins
     var joined = line + ' ' + (lines[i + 1] || ''); // "On … wrote:" is often wrapped
     var cut = CORE_CUT_LINE.some(function (re) { return re.test(line); }) ||
       /^\s*on\b/i.test(line) && CORE_CUT_LINE[3].test(joined);

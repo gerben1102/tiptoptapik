@@ -113,8 +113,9 @@ export function createEnv(opts = {}) {
   };
 
   // ---- Mail ----
-  env.mail = { sent: [], failIf: null }; // failIf(options) -> true makes that send throw
+  env.mail = { sent: [], failIf: null, quota: 100 }; // failIf(options) -> true makes that send throw
   const MailApp = {
+    getRemainingDailyQuota: () => env.mail.quota,
     sendEmail: (o) => {
       rec('MailApp.sendEmail', o);
       if (env.mail.failIf && env.mail.failIf(o)) throw new Error('mail failed');

@@ -3,6 +3,7 @@
 var CT_RATE_MAX = 5;
 var CT_RATE_WINDOW_MS = 10 * 60 * 1000;
 var CT_RATE_KEY = 'contact-rate';
+var CT_QUOTA_RESERVE = 20; // mails kept for gallery replies and developer notices
 
 function ctReply(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -32,6 +33,7 @@ function doPost(e) {
   var v = validateContact(data);
   if (v.spam) return ctReply({ ok: true }); // silently pretend success
   if (!v.ok) return ctReply({ ok: false, error: 'invalid' });
+  if (MailApp.getRemainingDailyQuota() < CT_QUOTA_RESERVE) return ctReply({ ok: false, error: 'rate' });
   if (ctRegisterSend() === null) return ctReply({ ok: false, error: 'rate' });
   var mail = buildContactEmail(v.clean);
   var message = { to: CFG_BUSINESS_EMAIL, subject: mail.subject, body: mail.body };

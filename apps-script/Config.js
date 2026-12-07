@@ -5,6 +5,7 @@
 //   SHEET_ID and TEMP_FOLDER_ID (both saved by setupSheet()).
 // Managed by the script itself:
 //   PENDING_UPLOADS (JSON), PROCESSED_MESSAGE_IDS (JSON, newest 300), LAST_PRICES_HASH,
+//   LAST_PRICES_ERROR (hash of the last sheet error, empty after a good read),
 //   GALLERY_RETRY (JSON: failed dispatches waiting for a retry), NOTIFIED_<key> (date),
 //   TOKEN_REMINDED (date).
 // Optional, off when unset or empty:

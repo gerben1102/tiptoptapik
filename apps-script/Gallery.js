@@ -12,7 +12,8 @@ var GAL_MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
 var GAL_OK_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
 function galQuery() {
-  return 'to:' + CFG_BUSINESS_EMAIL + ' has:attachment newer_than:3d';
+  // The subject terms also find mails with no attachment at all, which get the 'nincs kép' reply.
+  return 'to:' + CFG_BUSINESS_EMAIL + ' newer_than:3d (has:attachment OR subject:galéria OR subject:galeria)';
 }
 
 function processGalleryEmails() { cfgWithLock(galRun); }
@@ -126,6 +127,11 @@ function galHandleMessage(st, thread, message) {
     return;
   }
 
+  // One successful dispatch per run: gallery.yml keeps at most one running and one pending run, so a
+  // burst would lose the middle uploads. Messages that need a dispatch wait (still unprocessed) for
+  // the next run; the ones above, which need none, were already handled.
+  if (st.dispatched) return;
+
   var dateIso = Utilities.formatDate(message.getDate(), CFG_TZ, 'yyyy-MM-dd');
   var caption = extractCaption(message.getPlainBody());
   var entry = st.retry[id];
@@ -154,6 +160,7 @@ function galHandleMessage(st, thread, message) {
       };
     });
     ghDispatchGallery(uploads);
+    st.dispatched = true; // galRun stops after this message
   } catch (e) {
     if (Date.now() - Date.parse(firstAt) >= GAL_RETRY_GIVE_UP_MS) {
       var failed = galleryReply('failed', {});

@@ -38,11 +38,18 @@ function prSync() {
   if (!parsed.ok) {
     var list = parsed.errors.map(function (e) { return '- ' + e; }).join('\n');
     var hash = cfgHash(parsed.errors.join('\n'));
+    // Timi may be halfway through typing: report only an error seen on two runs in a row.
+    var firstSight = cfgGet('LAST_PRICES_ERROR') !== hash;
+    if (firstSight) {
+      cfgSet('LAST_PRICES_ERROR', hash);
+      return;
+    }
     var text = 'Az árak nem frissültek a weboldalon, mert hibát találtam a táblázatban:\n' + list + '\n\nJavítsd ki a táblázatban, és a következő ellenőrzésnél újra megnézem.';
     notifyError('prices:' + hash, text, [CFG_BUSINESS_EMAIL], 'Hiba az ártáblázatban');
     notifyError('prices-dev:' + hash, text, [cfgGet('DEV_EMAIL')]);
     return;
   }
+  if (cfgGet('LAST_PRICES_ERROR')) cfgSet('LAST_PRICES_ERROR', '');
   var json = pricesToJson(parsed.prices);
   var jsonHash = cfgHash(json);
   if (jsonHash === cfgGet('LAST_PRICES_HASH')) return;

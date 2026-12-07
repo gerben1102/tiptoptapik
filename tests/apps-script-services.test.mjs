@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createEnv } from './apps-script/fakes.mjs';
+import { validate as validateUpload } from '../scripts/lib/images.mjs';
 
 const pricesJson = readFileSync(new URL('../data/prices.json', import.meta.url), 'utf8');
 const seedRows = [
@@ -67,7 +68,7 @@ test('processGalleryEmails dispatches once per message and labels thread', () =>
 
   assert.deepEqual(labelsOf(thread), ['Weboldal/Feltöltve']);
   const search = env.callsOf('GmailApp.search')[0].args[0];
-  assert.equal(search, 'to:tiptoptapik@gmail.com has:attachment newer_than:3d');
+  assert.equal(search, 'to:tiptoptapik@gmail.com newer_than:3d (has:attachment OR subject:galéria OR subject:galeria)');
 
   const files = [...env.drive.files.values()];
   assert.equal(files.length, 2);
@@ -86,6 +87,56 @@ test('processGalleryEmails dispatches once per message and labels thread', () =>
   assert.ok(pending[0].at);
   assert.deepEqual(JSON.parse(env.props.PROCESSED_MESSAGE_IDS), ['m1']);
   assert.equal(env.gmail.sent.length, 0, 'no reply until the photos are online');
+});
+
+test('three Galéria mails: one dispatch per run, every message processed exactly once', () => {
+  const env = createEnv();
+  for (const n of [1, 2, 3]) env.addMail(galleryMail({ id: 'm' + n }));
+  for (let run = 1; run <= 3; run++) {
+    env.ctx.processGalleryEmails();
+    assert.equal(env.github.dispatches.length, run, 'run ' + run);
+  }
+  env.ctx.processGalleryEmails();
+  assert.equal(env.github.dispatches.length, 3, 'nothing left for a 4th run');
+  assert.deepEqual(JSON.parse(env.props.PROCESSED_MESSAGE_IDS).sort(), ['m1', 'm2', 'm3']);
+  const ids = env.github.dispatches.flatMap((d) => d.client_payload.uploads.map((u) => u.id));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(JSON.parse(env.props.PENDING_UPLOADS).length, 3);
+});
+
+test('after the run\'s dispatch, mails that need none are still answered', () => {
+  const env = createEnv();
+  env.addMail(galleryMail({ id: 'm1' }));
+  env.addMail(galleryMail({ id: 'm2', attachments: [] }));
+  env.addMail(galleryMail({ id: 'm3' }));
+  env.ctx.processGalleryEmails();
+  assert.equal(env.github.dispatches.length, 1);
+  assert.equal(env.gmail.sent.length, 1, 'm2 got its no-image reply in the same run');
+  assert.deepEqual(JSON.parse(env.props.PROCESSED_MESSAGE_IDS), ['m1', 'm2']);
+  assert.equal(env.drive.files.size, 2, 'm3 left no Drive files behind');
+});
+
+test('a failed dispatch does not use up the run\'s dispatch', () => {
+  const env = createEnv();
+  env.github.dispatchStatus = 500;
+  env.addMail(galleryMail({ id: 'm1' }));
+  env.addMail(galleryMail({ id: 'm2' }));
+  env.ctx.processGalleryEmails();
+  assert.equal(env.github.dispatches.length, 0);
+  assert.equal(dispatchBodies(env).length, 2, 'both were tried');
+  env.github.dispatchStatus = 204;
+  env.ctx.processGalleryEmails();
+  assert.equal(env.github.dispatches.length, 1, 'a retry counts as the run\'s dispatch');
+  assert.deepEqual(JSON.parse(env.props.PROCESSED_MESSAGE_IDS), ['m1']);
+});
+
+test('the dispatch payload passes the pipeline\'s own validation (Apps Script -> images.mjs seam)', () => {
+  const env = createEnv();
+  env.addMail(galleryMail({ attachments: [photo('a.jpg'), photo('b.png', 80000, 'image/png'), photo('c.heic', 80000, 'image/heic')] }));
+  env.ctx.processGalleryEmails();
+  const ups = payload(env).client_payload.uploads;
+  assert.equal(ups.length, 3);
+  for (const u of ups) assert.equal(validateUpload(u), true, JSON.stringify(u));
 });
 
 test('running twice does not dispatch twice', () => {
@@ -426,11 +477,33 @@ test('syncPrices commits only on change', () => {
   assert.equal(env.github.puts.length, 1);
 });
 
+test('syncPrices: an error seen only once is not reported, and a good read clears it', () => {
+  const env = createEnv();
+  const rows = seedRows.map((r) => r.slice());
+  rows[1][2] = 'hétez';
+  env.seedPriceSheet(rows);
+  env.ctx.syncPrices();
+  assert.equal(env.mail.sent.length, 0, 'first sight: Timi may still be typing');
+  assert.ok(env.props.LAST_PRICES_ERROR);
+  env.spreadsheets.get('sheet-seed').sheets[0].cells.set('3,3', 7000);
+  env.ctx.syncPrices();
+  assert.equal(env.props.LAST_PRICES_ERROR, '', 'cleared by a good parse');
+  env.spreadsheets.get('sheet-seed').sheets[0].cells.set('3,3', 'hétez');
+  env.ctx.syncPrices();
+  assert.equal(env.mail.sent.length, 0, 'the same error after a good read is a first sight again');
+  env.spreadsheets.get('sheet-seed').sheets[0].cells.set('3,3', 'hétezer');
+  env.ctx.syncPrices();
+  assert.equal(env.mail.sent.length, 0, 'a different error restarts the count');
+  env.ctx.syncPrices();
+  assert.equal(env.mail.sent.length, 2, 'same error twice in a row is reported');
+});
+
 test('syncPrices bad cell → notifies Timi and dev once per day, no PUT', () => {
   const env = createEnv();
   const rows = seedRows.map((r) => r.slice());
   rows[1][2] = 'hétezer';
   env.seedPriceSheet(rows);
+  env.ctx.syncPrices();
   env.ctx.syncPrices();
   env.ctx.syncPrices();
   assert.equal(env.github.puts.length, 0);
@@ -529,6 +602,16 @@ test('doPost 6th within 10 min → rate', () => {
   assert.equal(env.mail.sent.length, 5);
   env.advance(11 * 60 * 1000);
   assert.deepEqual(post(env, form()), { ok: true });
+});
+
+test('doPost keeps a mail-quota reserve for gallery replies and developer notices', () => {
+  const env = createEnv();
+  env.mail.quota = 19;
+  assert.deepEqual(post(env, form()), { ok: false, error: 'rate' });
+  assert.equal(env.mail.sent.length, 0);
+  env.mail.quota = 20;
+  assert.deepEqual(post(env, form()), { ok: true });
+  assert.equal(env.mail.sent.length, 1);
 });
 
 test('doPost: invalid and unparseable requests do not count or send', () => {

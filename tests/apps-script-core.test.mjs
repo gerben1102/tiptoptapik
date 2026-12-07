@@ -36,7 +36,14 @@ test('normalizeText', () => assert.equal(normalizeText('  Galéria Űrlap '), 'g
 test('gallery subjects', () => {
   for (const s of ['Galéria', 'galeria', 'GALÉRIA', 'Re: Galéria', 'Fwd: új képek – galéria']) assert.ok(isGallerySubject(s));
   assert.ok(!isGallerySubject('Időpont'));
+  for (const s of ['Képek a galériába', 'galériában', 'Galériát küldök', 'galeriarol', 'Kérdés a galériáról']) assert.ok(!isGallerySubject(s), s);
   assert.ok(!isGallerySubject(undefined));
+});
+
+test('extractCaption drops Gmail image placeholders', () => {
+  assert.equal(extractCaption('[image: IMG_1234.jpeg]\nBodri frizurája\n[Image: x.jpg]\n\n[kép: másik.png]'), 'Bodri frizurája');
+  assert.equal(extractCaption('[image: IMG_1.jpeg]\n\n[image: IMG_2.jpeg]'), '');
+  assert.equal(extractCaption('Szép [image: ez] marad'), 'Szép [image: ez] marad');
 });
 
 test('extractCaption strips signatures and quotes', () => {

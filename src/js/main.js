@@ -25,6 +25,8 @@ function initMenu() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') set(false, { focus: true });
   });
+  // Widening past the desktop breakpoint hides the toggle, so close the overlay (and drop inert) then.
+  window.matchMedia('(min-width: 900px)').addEventListener('change', (e) => { if (e.matches) set(false); });
 }
 
 function initSizeSwitch() {

@@ -193,6 +193,12 @@ test('menu', () => withPage(site.url, { width: 375 }, async (p) => {
   await toggle.click();
   await p.click('#menu a[href="#galeria"]');
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  // Rotating a tablet past the desktop breakpoint with the menu open must not leave the page inert.
+  await toggle.click();
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await p.waitForFunction(() => document.querySelector('.menu-toggle').getAttribute('aria-expanded') === 'false');
+  assert.equal(await p.evaluate(() => document.querySelector('main').inert || document.querySelector('footer').inert), false);
+  assert.equal(await p.evaluate(() => document.documentElement.classList.contains('menu-open')), false);
 }));
 
 test('gallery arrows', () => withPage(site.url, {}, async (p) => {

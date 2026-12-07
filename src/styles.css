@@ -378,7 +378,7 @@ mark.todo {
   .ttl { position: relative; z-index: 2; margin-left: -12px; }
   .t1, .t2 { font-size: min(176px, 13.75vw); }
   .sub { position: relative; z-index: 2; margin: 30px 0 0 -2px; font-size: 21px; }
-  .dog { position: absolute; right: calc(var(--gut) + 16px); bottom: -8px; width: auto; height: min(640px, 50vw); margin: 0; }
+  .dog { position: absolute; right: calc(var(--gut) + 16px); bottom: -8px; width: auto; height: min(700px, 54.7vw); margin: 0; }
   .dog img { width: auto; height: 100%; max-width: none; }
   .corner { position: relative; z-index: 2; width: 300px; margin-top: auto; }
   .round { display: grid; place-items: center; width: 56px; height: 56px; margin-top: 22px; border: 1px solid var(--pink); border-radius: 50%; }

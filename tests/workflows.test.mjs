@@ -111,9 +111,13 @@ test('gallery.yml', () => {
   const allRuns = runs(gallery);
   const installs = allRuns.filter((r) => r.includes('apt-get install'));
   assert.ok(installs.some((r) => r.includes('libheif-examples') && r.includes('libheif-plugin-libde265')));
-  const payloadStep = steps(pj).find((s) => s.env?.PAYLOAD === '${{ toJson(github.event.client_payload) }}');
-  assert.ok(payloadStep, 'payload via env');
-  assert.match(payloadStep.run, /\$RUNNER_TEMP\/payload\.json/);
+  // The payload holds Drive links: it goes to a file via jq, never through env (shown in the public log) or ${{ }}.
+  const payloadStep = steps(pj).find((s) => s.run?.includes('$GITHUB_EVENT_PATH'));
+  assert.ok(payloadStep, 'payload read from the event file');
+  assert.equal(payloadStep.run.trim(), `jq '.client_payload' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/payload.json"`);
+  assert.ok(!payloadStep.env, 'no env on the payload step');
+  assert.ok(!JSON.stringify(gallery).includes('PAYLOAD'), 'no PAYLOAD env anywhere');
+  assert.ok(!allRuns.some((r) => /echo\s+"\$result"/.test(r)), 'the CLI output line is not echoed');
   for (const r of allRuns) assert.ok(!r.includes('${{'), `expression in run: ${r}`);
   assert.ok(allRuns.some((r) => r.includes('process-upload.mjs')));
 });

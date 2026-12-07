@@ -33,15 +33,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libheif-examples libheif-plugin-libde265
       - name: Payload mentése
-        env:
-          PAYLOAD: ${{ toJson(github.event.client_payload) }}
-        run: printf '%s' "$PAYLOAD" > "$RUNNER_TEMP/payload.json"
+        run: jq '.client_payload' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/payload.json"
       - name: Feltöltések feldolgozása
         id: process
         run: |
           result="$(node scripts/process-upload.mjs --payload "$RUNNER_TEMP/payload.json")"
-          echo "$result"
           echo "added=$(printf '%s' "$result" | jq '.added | length')" >> "$GITHUB_OUTPUT"
+          printf '%s' "$result" | jq -r '"Új kép: \(.added | length), sikertelen: \((.failed // []) | length)"' >> "$GITHUB_STEP_SUMMARY"
           printf '%s' "$result" | jq -r '(.failed // [])[] | "- Nem sikerült: \(.id) (\(.reason | tostring | gsub("\n"; " ")))"' >> "$GITHUB_STEP_SUMMARY"
       - name: Commit és push
         env:

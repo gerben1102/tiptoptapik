@@ -68,6 +68,12 @@ test('deploy.yml', () => {
   const job = Object.values(deploy.jobs).find((j) => steps(j).includes(dp));
   assert.equal(job.environment.name, 'github-pages');
   assert.equal(job.environment.url, '${{ steps.deployment.outputs.page_url }}');
+  // deploy-pages looks the artifact up by name; right after an upload in the same job it can find
+  // nothing (actions/deploy-pages#451), so the upload happens in an earlier job that this one needs.
+  const [buildName] = Object.entries(deploy.jobs).find(([, j]) => steps(j).includes(up));
+  assert.notEqual(deploy.jobs[buildName], job, 'upload and deploy in separate jobs');
+  assert.deepEqual([].concat(job.needs), [buildName]);
+  assert.ok(!steps(job).some((s) => s.uses?.startsWith('actions/checkout')), 'the deploy job only deploys');
 });
 
 test('gallery.yml', () => {

@@ -11,7 +11,7 @@ Két dolgot tudsz csinálni a telefonodról: új képet kitenni és árat átír
 5. Ha szeretnél feliratot, írd a levél szövegébe. Például: Bodza, máltai selyemkutya. Üresen is jó.
 6. Küldd el.
 
-Kb. 15 perc, és a kép kint van az oldalon. Kapsz egy levelet is: „Kint van az oldalon”.
+Kb. 15 perc, és a kép kint van az oldalon, a galéria elején. Kapsz egy levelet is: „Kint van az oldalon”.
 
 Ha egyszerre több Galéria levelet küldesz, 15 percenként egy-egy kerül ki, ezért ne csodálkozz, ha a többi később jelenik meg.
 

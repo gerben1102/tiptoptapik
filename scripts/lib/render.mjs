@@ -50,6 +50,8 @@ export function renderPrices(prices) {
   return `<div class="bento">${sizedTiles}${listTiles}<div class="tile note"><p>${escapeHtml(NOTE)}</p></div></div>`;
 }
 
+const PAUSE = '<svg class="i-pause" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4v12M13 4v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const PLAY = '<svg class="i-play" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11l9-5.5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const chev = (next) => `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="${next ? 'M7 4l6 6-6 6' : 'M13 4l-6 6 6 6'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 // The newest 60 photos are shown; older ones stay in data/gallery.json and images/gallery/.
@@ -69,10 +71,13 @@ export function renderGallery(gallery, limit = 60) {
       + '</figure>';
   }).join('');
   return '<section id="galeria" class="s gallery">'
-    + '<div class="ghead"><h2 class="serif">Korábbi munkáim</h2><div class="arrows">'
+    + '<div class="ghead"><h2 class="serif">Korábbi munkáim</h2><div class="gctl">'
+    // Shown by JS only while the strip moves on its own; the label flips to "Galéria indítása" when paused.
+    + `<button type="button" class="gplay" aria-label="Galéria megállítása">${PAUSE}${PLAY}</button>`
+    + '<div class="arrows">'
     + `<button type="button" data-dir="-1" aria-label="Előző">${chev(false)}</button>`
     + `<button type="button" data-dir="1" aria-label="Következő">${chev(true)}</button>`
-    + '</div></div>'
+    + '</div></div></div>'
     + `<div class="track" tabindex="0" role="region" aria-label="Korábbi munkáim">${figures}</div></section>`;
 }
 

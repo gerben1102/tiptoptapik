@@ -108,7 +108,7 @@ a, button { transition: opacity .2s, background-color .2s, border-color .2s, col
 .btn-ghost { border: 1px solid var(--pink); }
 @media (hover: hover) {
   .btn-primary:hover, .maps-primary:hover, .send:hover { background: #e0e3ea; }
-  .btn-ghost:hover, .cta:hover, .round:hover, .arrows button:hover, .map-load:hover { background-color: rgba(234, 196, 212, .1); }
+  .btn-ghost:hover, .cta:hover, .round:hover, .arrows button:hover, .gplay:hover, .map-load:hover { background-color: rgba(234, 196, 212, .1); }
   .menu a:not(.cta):hover, .brand:hover, .lg:hover, .soc a:hover, .flinks a:hover, .maps-secondary:hover { opacity: .7; }
   .seg button[aria-pressed="false"]:hover { background-color: rgba(234, 196, 212, .1); }
 }
@@ -222,26 +222,35 @@ html:not(.js) :is(.price, .price-size, .seg, .breeds) { display: none; }
 
 /* ---------- Gallery ---------- */
 .ghead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 24px; }
+.gctl { display: flex; gap: 10px; }
 .arrows { display: none; }
 @media (hover: hover) and (pointer: fine) { .js .arrows { display: flex; gap: 10px; } }
 .arrows button:disabled { opacity: .35; cursor: default; }
+/* The pause button shows on every device while the strip moves on its own (WCAG 2.2.2). */
+.gallery:not(.is-auto) .gplay { display: none; }
+.gplay .i-play, .gplay.is-paused .i-pause { display: none; }
+.gplay.is-paused .i-play { display: block; }
 /* Without JS the form cannot send, so a plain contact line replaces it. */
 .form-fallback { font-size: 18px; }
 .form-fallback a { text-decoration: underline; text-underline-offset: .2em; }
 html.js .form-fallback, html:not(.js) .form { display: none; }
-.arrows button {
+.arrows button, .gplay {
   display: grid; flex: none; place-items: center; width: 52px; height: 52px; padding: 0;
   border: 1px solid rgba(234, 196, 212, .5); border-radius: 50%; background: none;
 }
 .track {
   display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  margin-right: calc(-1 * var(--gut)); padding-right: var(--gut);
+  /* Edge to edge, so the moving photos come in and go out at the screen edges; at rest a card lines up with the text. */
+  margin-inline: calc(-1 * var(--gut)); padding-inline: var(--gut); scroll-padding-inline: var(--gut);
 }
 .js .track { scrollbar-width: none; }
 .js .track::-webkit-scrollbar { display: none; }
 /* Card widths from the mockup: 250px on phones (the next card peeks in), 330px on desktop. */
 .track figure { flex: 0 0 250px; scroll-snap-align: start; }
+/* Moving on its own: the photos are followed by hidden copies, so the strip loops without a jump. */
+.track.is-loop { scroll-snap-type: none; }
+.track:not(.is-loop) .clone { display: none; }
 .track picture { aspect-ratio: 3 / 4; overflow: hidden; border-radius: 6px; background: var(--tile); }
 .track img { width: 100%; height: 100%; object-fit: cover; }
 .track figcaption { margin-top: 10px; font-size: 14px; opacity: .8; }

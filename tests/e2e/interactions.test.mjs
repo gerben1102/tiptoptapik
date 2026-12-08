@@ -201,7 +201,7 @@ test('menu', () => withPage(site.url, { width: 375 }, async (p) => {
   assert.equal(await p.evaluate(() => document.documentElement.classList.contains('menu-open')), false);
 }));
 
-test('gallery arrows', () => withPage(site.url, {}, async (p) => {
+test('gallery arrows with reduced motion: a still strip whose ends disable the arrows', () => withPage(site.url, { reducedMotion: 'reduce' }, async (p) => {
   const next = p.locator('.arrows button[data-dir="1"]');
   const prev = p.locator('.arrows button[data-dir="-1"]');
   assert.equal(await prev.isDisabled(), true);
@@ -213,9 +213,113 @@ test('gallery arrows', () => withPage(site.url, {}, async (p) => {
     await next.click();
     await p.waitForFunction((b) => document.querySelector('#galeria .track').scrollLeft !== b
       || document.querySelector('.arrows button[data-dir="1"]').disabled, before);
+    // The instant scroll's event, which updates the arrows, comes with the next frame.
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   }
   await p.waitForFunction(() => document.querySelector('.arrows button[data-dir="1"]').disabled);
 }));
+
+const trackX = (p) => p.evaluate(() => document.querySelector('#galeria .track').scrollLeft);
+const showGallery = (p) => p.evaluate(() => document.querySelector('#galeria').scrollIntoView({ behavior: 'instant' }));
+const STILL_MS = 700;
+
+test('gallery strip moves on its own, newest photo first, and loops with hidden copies', () => withPage(site.url, {}, async (p) => {
+  assert.match(await p.getAttribute('#galeria .track figure:first-child img', 'src'), /2026-11-30-fixture01-960\.jpg$/);
+  await showGallery(p);
+  const x = await trackX(p);
+  await p.waitForFunction((x0) => document.querySelector('#galeria .track').scrollLeft > x0 + 20, x);
+  // The copies after the 6 photos make the loop seamless; screen readers and Tab skip them.
+  const hidden = await p.$$eval('#galeria .track figure', (els) => els.map((f) => f.getAttribute('aria-hidden') === 'true' && f.inert));
+  assert.deepEqual(hidden, [...Array(6).fill(false), ...Array(6).fill(true)]);
+  assert.equal(await p.locator('.arrows button:disabled').count(), 0, 'a loop has no ends');
+}));
+
+test('gallery pause button stops and restarts the strip', () => withPage(site.url, {}, async (p) => {
+  const btn = p.locator('#galeria .gplay');
+  await showGallery(p);
+  assert.equal(await btn.getAttribute('aria-label'), 'Galéria megállítása');
+  await btn.click();
+  assert.equal(await btn.getAttribute('aria-label'), 'Galéria indítása');
+  const x = await trackX(p);
+  await p.waitForTimeout(STILL_MS);
+  assert.equal(await trackX(p), x);
+  await btn.click();
+  assert.equal(await btn.getAttribute('aria-label'), 'Galéria megállítása');
+  await p.waitForFunction((x0) => document.querySelector('#galeria .track').scrollLeft > x0 + 10, x);
+}));
+
+test('gallery strip stops under the mouse and with keyboard focus, and goes on after', () => withPage(site.url, {}, async (p) => {
+  await showGallery(p);
+  await p.hover('#galeria .track');
+  let x = await trackX(p);
+  await p.waitForTimeout(STILL_MS);
+  assert.equal(await trackX(p), x, 'hover stops it');
+  await p.mouse.move(5, 5);
+  await p.waitForFunction((x0) => document.querySelector('#galeria .track').scrollLeft > x0 + 10, x);
+  await p.focus('#galeria .track');
+  x = await trackX(p);
+  await p.waitForTimeout(STILL_MS);
+  assert.equal(await trackX(p), x, 'keyboard focus stops it');
+  await p.evaluate(() => document.activeElement.blur());
+  await p.waitForFunction((x0) => document.querySelector('#galeria .track').scrollLeft > x0 + 10, x);
+}));
+
+test('gallery loop: the previous arrow at the newest photo goes round to the oldest, then the strip resumes', () => withPage(site.url, {}, async (p) => {
+  const toggle = p.locator('#galeria .gplay');
+  await showGallery(p);
+  await toggle.click(); // paused, so the start is exact
+  await p.evaluate(() => { document.querySelector('#galeria .track').scrollLeft = 0; });
+  await p.locator('.arrows button[data-dir="-1"]').click();
+  const step = await p.$eval('#galeria .track figure', (f) => f.getBoundingClientRect().width + 16);
+  await p.waitForFunction((s) => Math.abs(document.querySelector('#galeria .track').scrollLeft - 5 * s) < 2, step);
+  await toggle.click();
+  await p.mouse.move(5, 5);
+  // Still for a while after the arrow, then moving again.
+  const x = await trackX(p);
+  await p.waitForTimeout(STILL_MS);
+  assert.equal(await trackX(p), x);
+  await p.waitForFunction((x0) => document.querySelector('#galeria .track').scrollLeft > x0 + 10, x, { timeout: 8000 });
+}));
+
+test('gallery strip resumes inside the loop after a scroll into the copies', () => withPage(site.url, {}, async (p) => {
+  await showGallery(p);
+  await p.hover('#galeria .track');
+  const period = await p.$eval('#galeria .track', (t) => t.querySelector('figure.clone').getBoundingClientRect().left - t.querySelector('figure').getBoundingClientRect().left);
+  await p.evaluate((x) => { document.querySelector('#galeria .track').scrollLeft = x; }, period + 100);
+  await p.mouse.move(5, 5);
+  await p.waitForFunction((per) => {
+    const x = document.querySelector('#galeria .track').scrollLeft;
+    return x > 100 && x < per;
+  }, period);
+}));
+
+test('gallery with reduced motion: no copies, no pause button, no movement', () => withPage(site.url, { reducedMotion: 'reduce' }, async (p) => {
+  await showGallery(p);
+  assert.equal(await p.locator('#galeria .track figure').count(), 6);
+  assert.equal(await p.isVisible('#galeria .gplay'), false);
+  await p.waitForTimeout(STILL_MS);
+  assert.equal(await trackX(p), 0);
+}));
+
+test('gallery on a touch phone: the pause button shows, the arrows do not', () => withPage(site.url, { width: 375, hasTouch: true, isMobile: true }, async (p) => {
+  assert.equal(await p.isVisible('#galeria .gplay'), true);
+  assert.equal(await p.isVisible('#galeria .arrows'), false);
+}));
+
+test('gallery with fewer photos than fit on screen stays still, without copies or pause button', async () => {
+  const few = await startSite({ galleryCount: 2 });
+  try {
+    await withPage(few.url, {}, async (p) => {
+      await showGallery(p);
+      assert.equal(await p.$$eval('#galeria .track figure', (els) => els.filter((f) => f.checkVisibility()).length), 2);
+      assert.equal(await p.isVisible('#galeria .gplay'), false);
+      await p.waitForTimeout(STILL_MS);
+      assert.equal(await trackX(p), 0);
+    });
+  } finally {
+    await few.close();
+  }
+});
 
 test('gallery track is a focusable labelled region', () => withPage(site.url, {}, async (p) => {
   assert.equal(await p.getAttribute('#galeria .track', 'tabindex'), '0');

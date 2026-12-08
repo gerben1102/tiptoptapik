@@ -52,7 +52,8 @@ export function renderPrices(prices) {
 
 const chev = (next) => `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="${next ? 'M7 4l6 6-6 6' : 'M13 4l-6 6 6 6'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-export function renderGallery(gallery, limit = 30) {
+// The newest 60 photos are shown; older ones stay in data/gallery.json and images/gallery/.
+export function renderGallery(gallery, limit = 60) {
   const items = (gallery.items || []).slice(0, limit);
   if (items.length === 0) return '';
   const figures = items.map((it) => {

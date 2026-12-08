@@ -68,8 +68,8 @@ test('renderGallery image paths equal variantPaths(id)', () => {
   assert.match(h, /sizes="\(max-width: 720px\) 80vw, 420px"/);
 });
 test('renderGallery respects limit', () => {
-  const items = Array.from({ length: 35 }, (_, i) => ({ id: `p${i}`, caption: '', date: '2026-01-01', width: 800, height: 600 }));
-  assert.equal((renderGallery({ items }).match(/<figure/g) || []).length, 30);
+  const items = Array.from({ length: 65 }, (_, i) => ({ id: `p${i}`, caption: '', date: '2026-01-01', width: 800, height: 600 }));
+  assert.equal((renderGallery({ items }).match(/<figure/g) || []).length, 60);
 });
 test('renderJsonLd is LocalBusiness with address', () => {
   const s = renderJsonLd(config);

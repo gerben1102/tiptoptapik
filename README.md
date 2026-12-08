@@ -31,7 +31,7 @@ Egyoldalas, statikus weboldal egy kutyakozmetika számára (Ottinger Tímea). Eg
 2. Töröld a hozzá tartozó 4 fájlt az `images/gallery/` mappából: `<id>-480.webp`, `<id>-960.webp`, `<id>-1600.webp` és `<id>-960.jpg`.
 3. Commitold a `main` ágra. A deploy magától lefut.
 
-Az `<id>` az elem `id` mezője, például `2023-01-01-regi01`.
+Az `<id>` az elem `id` mezője, például `2026-12-08-munka01`.
 
 ## Dokumentáció
 

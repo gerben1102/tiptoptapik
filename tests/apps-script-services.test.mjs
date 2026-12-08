@@ -60,6 +60,8 @@ test('processGalleryEmails dispatches once per message and labels thread', () =>
     assert.equal(u.date, '2026-12-05');
   }
   assert.notEqual(ups[0].id, ups[1].id);
+  // The send time orders the gallery; an email's photos keep their attachment order (1 ms apart).
+  assert.deepEqual(ups.map((u) => u.time), ['2026-12-05T08:30:00.000Z', '2026-12-05T08:29:59.999Z']);
 
   const req = dispatchBodies(env)[0];
   assert.equal(req.url, 'https://api.github.com/repos/owner-x/site-y/dispatches');

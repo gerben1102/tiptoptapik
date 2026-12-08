@@ -41,7 +41,7 @@ try {
     const mime = MIME[extname(values.local).toLowerCase()] || 'application/octet-stream';
     const fetchImpl = async () => new Response(data, { status: 200, headers: { 'content-type': mime } });
     result = await processUploads(
-      [{ id: values.id, url: 'https://local.invalid/file', mime, caption: values.caption ?? '', date: values.date }],
+      [{ id: values.id, url: 'https://local.invalid/file', mime, caption: values.caption ?? '', date: values.date, time: new Date().toISOString() }],
       { root, fetchImpl }
     );
   } else {

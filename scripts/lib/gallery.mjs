@@ -1,8 +1,16 @@
 // Galéria-adatok: tiszta függvények (nincs fájl- vagy hálózati művelet).
 
 const MAX_CAPTION = 120;
+const TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
-export function makeEntry({ id, caption, date, width, height }) {
+// The upload time as UTC ISO, so plain string order is time order; undefined when missing or invalid.
+function utcTime(time) {
+  if (typeof time !== 'string' || !TIME_RE.test(time)) return undefined;
+  const ms = Date.parse(time);
+  return Number.isNaN(ms) ? undefined : new Date(ms).toISOString();
+}
+
+export function makeEntry({ id, caption, date, time, width, height }) {
   let c = String(caption ?? '').replace(/\s+/g, ' ').trim();
   const chars = Array.from(c); // kódpontokat számolunk, mint az Apps Script, így az emoji nem vágódik ketté
   if (chars.length > MAX_CAPTION) {
@@ -14,14 +22,19 @@ export function makeEntry({ id, caption, date, width, height }) {
     }
     c = cut.join('').trimEnd().replace(/[,;:.\-–]+$/, '') + '…';
   }
-  return { id, caption: c, date, width, height };
+  const t = utcTime(time);
+  return { id, caption: c, date, ...(t ? { time: t } : {}), width, height };
 }
+
+// Newest first: by day, then by upload time (items from before times were stored have none and go
+// after that day's timed ones), then by id.
+const desc = (x, y) => (x < y ? 1 : x > y ? -1 : 0);
 
 export function addToGallery(g, entries) {
   const byId = new Map((g.items || []).map((i) => [i.id, i]));
   for (const e of entries) byId.set(e.id, e);
-  const items = [...byId.values()].sort((a, b) =>
-    a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.id < b.id ? 1 : a.id > b.id ? -1 : 0
+  const items = [...byId.values()].sort(
+    (a, b) => desc(a.date, b.date) || desc(a.time ?? '', b.time ?? '') || desc(a.id, b.id)
   );
   return { ...g, items };
 }

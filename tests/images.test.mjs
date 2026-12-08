@@ -64,6 +64,17 @@ test('processUploads: one bad file does not stop others; gallery.json written on
   assert.ok((await readFile(join(root, 'data', 'gallery.json'), 'utf8')).endsWith('}\n'));
 });
 
+test('processUploads stores the upload time, so the newest photo comes first', async (t) => {
+  const root = await tmpRoot(t);
+  const f = async () => new Response(png400, { status: 200, headers: { 'content-type': 'image/png' } });
+  const first = up('2024-05-01-zz', { time: '2024-05-01T08:00:00.000Z' });
+  const second = up('2024-05-01-aa', { time: '2024-05-01T09:00:00.000Z' });
+  await processUploads([first], { root, fetchImpl: f });
+  await processUploads([second], { root, fetchImpl: f });
+  const g = JSON.parse(await readFile(join(root, 'data', 'gallery.json'), 'utf8'));
+  assert.deepEqual(g.items.map((i) => [i.id, i.time]), [[second.id, second.time], [first.id, first.time]]);
+});
+
 test('processUploads does not write gallery.json when nothing added', async (t) => {
   const root = await tmpRoot(t);
   const res = await processUploads([up('2024-05-01-n')], { root, fetchImpl: resp('<html>', 'text/html') });

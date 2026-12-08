@@ -21,6 +21,24 @@ test('addToGallery replaces same id and sorts ties by id desc', () => {
   assert.equal(g.items[1].caption, 'Új');
 });
 
+test('addToGallery: the same day, the later upload time comes first; items without one go after', () => {
+  const old = { ...a, id: '2024-05-01-zzz' }; // no time: added before times were recorded
+  const early = { ...a, id: '2024-05-01-y', time: '2024-05-01T08:00:00.000Z' };
+  const late = { ...a, id: '2024-05-01-b', time: '2024-05-01T09:30:00.000Z' };
+  const g = addToGallery({ items: [old] }, [early, late]);
+  assert.deepEqual(g.items.map((i) => i.id), [late.id, early.id, old.id]);
+  const next = addToGallery(g, [{ ...b }]);
+  assert.equal(next.items[0].id, b.id, 'a later day still comes first');
+});
+
+test('makeEntry keeps a valid time as UTC ISO and drops a missing or bad one', () => {
+  assert.equal(makeEntry({ ...base, time: '2024-05-01T10:30:00+02:00' }).time, '2024-05-01T08:30:00.000Z');
+  assert.equal('time' in makeEntry(base), false);
+  for (const time of ['tegnap', '2024-13-01T00:00:00Z', 42, '']) {
+    assert.equal('time' in makeEntry({ ...base, time }), false, String(time));
+  }
+});
+
 test('addToGallery does not mutate its input', () => {
   const g = { items: [a] };
   addToGallery(g, [b]);

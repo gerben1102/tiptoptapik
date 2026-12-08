@@ -141,7 +141,7 @@ export async function processUploads(uploads, { root, fetchImpl = fetch } = {}) 
       } catch {
         throw new Fail('processing-failed');
       }
-      entries.push(makeEntry({ id: u.id, caption: u.caption, date: u.date, ...dims }));
+      entries.push(makeEntry({ id: u.id, caption: u.caption, date: u.date, time: u.time, ...dims }));
       added.push(u.id);
     } catch (e) {
       const reason = e instanceof Fail ? e.message : 'processing-failed';

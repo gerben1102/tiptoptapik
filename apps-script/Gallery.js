@@ -133,6 +133,7 @@ function galHandleMessage(st, thread, message) {
   if (st.dispatched) return;
 
   var dateIso = Utilities.formatDate(message.getDate(), CFG_TZ, 'yyyy-MM-dd');
+  var sentMs = message.getDate().getTime();
   var caption = extractCaption(message.getPlainBody());
   var entry = st.retry[id];
   var driveIds = entry ? entry.driveIds.slice() : []; // reuse the files of an earlier attempt
@@ -157,6 +158,8 @@ function galHandleMessage(st, thread, message) {
         mime: mime,
         caption: caption,
         date: dateIso,
+        // The send time puts the newest photo first; 1 ms less per attachment keeps their order.
+        time: new Date(sentMs - i).toISOString(),
       };
     });
     ghDispatchGallery(uploads);

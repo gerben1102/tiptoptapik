@@ -41,17 +41,6 @@ async function fillForm(p, over = {}) {
   for (const [k, val] of Object.entries(v)) await p.fill(`#contact-form [name="${k}"]`, val);
 }
 
-test('size switch', () => withPage(site.url, {}, async (p) => {
-  await p.click('.seg button[data-size="2"]');
-  const tile = p.locator('.tile.sized[data-group="Trimmelés"]');
-  assert.equal(await tile.locator('.price-num').textContent(), '18 000');
-  assert.equal(await tile.locator('.price-unit').textContent(), 'Ft-tól');
-  assert.equal(await tile.locator('.price-size').textContent(), 'Nagy testű');
-  assert.match(await p.textContent('.breeds'), /golden retriever/);
-  assert.equal(await p.locator('.seg button[data-size="2"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(await p.locator('.seg button[aria-pressed="true"]').count(), 1);
-}));
-
 test('maps by platform', async () => {
   await withPage(site.url, { userAgent: IPHONE_UA }, async (p) => {
     assert.match(await p.getAttribute('a.maps-primary', 'href'), /^https:\/\/maps\.apple\.com/);
@@ -352,6 +341,6 @@ test('if main.js fails to load the page falls back to the no-JS layout', async (
     await p.waitForFunction(() => !document.documentElement.classList.contains('js'));
     assert.equal(await p.isVisible('.form-fallback'), true);
     assert.equal(await p.isVisible('#contact-form'), false);
-    assert.equal(await p.locator('.all-sizes').first().isVisible(), true);
+    assert.equal(await p.locator('.pcard').first().isVisible(), true);
   } finally { await context.close(); }
 });

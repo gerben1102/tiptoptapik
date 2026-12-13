@@ -68,6 +68,13 @@ test('font preloads use crossorigin and hero fonts', () => withBuild({}, ({ read
   }
 }));
 
+test('the entrance shows under the address, and nothing when it is not set', async () => {
+  await withBuild({}, ({ read }) => assert.match(read('index.html'),
+    /<p class="addr">1156 Budapest, Páskomliget utca 19\.<\/p>\s*<p class="entry">Bejárat a park felől<\/p>/));
+  const business = { ...baseConfig.business, entrance: '' };
+  await withBuild({ business }, ({ read }) => assert.ok(!read('index.html').includes('class="entry"')));
+});
+
 test('prices rendered into HTML', () => withBuild({}, ({ read }) => assert.ok(read('index.html').includes('18\u00a0000'))));
 
 test('assets copied', () => withBuild({}, ({ exists, read }) => {

@@ -29,29 +29,6 @@ function initMenu() {
   window.matchMedia('(min-width: 900px)').addEventListener('change', (e) => { if (e.matches) set(false); });
 }
 
-function initSizeSwitch() {
-  const buttons = $$('.seg button[data-size]');
-  if (!buttons.length) return;
-  const breeds = $('p.breeds');
-  const select = (btn) => {
-    const i = Number(btn.dataset.size);
-    for (const b of buttons) b.setAttribute('aria-pressed', String(b === btn));
-    const label = btn.textContent.replace(/\s+/g, ' ').trim();
-    for (const tile of $$('.tile.sized[data-prices]')) {
-      const p = JSON.parse(tile.dataset.prices)[i];
-      if (!p) continue;
-      $('.price-num', tile).textContent = p.num;
-      $('.price-unit', tile).textContent = p.unit;
-      $('.price-size', tile).textContent = label;
-    }
-    if (breeds?.dataset.breeds) {
-      const text = JSON.parse(breeds.dataset.breeds)[i];
-      if (text) breeds.textContent = text;
-    }
-  };
-  for (const b of buttons) b.addEventListener('click', () => select(b));
-}
-
 // The strip moves on its own, newest photo first, round and round: copies of the photos follow
 // them, and the position wraps by one round (the period), which shows the same picture. It stands
 // still under the mouse, with keyboard focus, off screen and with the pause button; a swipe, the
@@ -307,6 +284,6 @@ function initContactForm() {
 }
 
 // One failing feature must not take the others down.
-for (const init of [initMenu, initSizeSwitch, initGallery, initMaps, initMapEmbed, initContactForm]) {
+for (const init of [initMenu, initGallery, initMaps, initMapEmbed, initContactForm]) {
   try { init(); } catch (err) { console.error(`${init.name} failed`, err); }
 }

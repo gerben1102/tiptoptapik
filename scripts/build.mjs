@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  escapeHtml, renderSizeSwitch, renderPrices, renderGallery, renderJsonLd,
+  escapeHtml, renderPrices, renderGallery, renderJsonLd,
 } from './lib/render.mjs';
 import { mapsLinks } from '../src/js/helpers.js';
 
@@ -62,10 +62,10 @@ export async function build({ root = process.cwd(), outDir = 'dist', config } = 
   const values = {};
   for (const [k, v] of Object.entries(text)) values[k] = escapeHtml(v);
   Object.assign(values, {
-    SIZE_SWITCH: renderSizeSwitch(prices.sizes),
     PRICES: renderPrices(prices),
     GALLERY: renderGallery(gallery),
     JSON_LD: renderJsonLd(config),
+    ENTRANCE: b.entrance ? `<p class="entry">${escapeHtml(b.entrance)}</p>` : '',
     ROBOTS_META: config.indexable ? '' : '<meta name="robots" content="noindex, nofollow">',
   });
 

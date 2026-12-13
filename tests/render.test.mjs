@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  formatAmount, priceParts, formatPrice, renderPrices, renderSizeSwitch, renderGallery, renderJsonLd,
+  formatAmount, priceParts, formatPrice, renderPrices, renderGallery, renderJsonLd,
 } from '../scripts/lib/render.mjs';
 import { variantPaths } from '../scripts/lib/gallery.mjs';
 
@@ -18,36 +18,67 @@ test('formatAmount groups thousands with NBSP', () => {
 });
 test('priceParts adds -tól', () => assert.deepEqual(priceParts(10000, true), { num: `10${NB}000`, unit: 'Ft-tól' }));
 test('formatPrice', () => assert.equal(formatPrice(1500, false), `1${NB}500${NB}Ft`));
-test('renderPrices: highlight + all-sizes list for no-JS', () => {
+const groupsOf = (h) => [...h.matchAll(/data-group="([^"]*)"/g)].map((m) => m[1]);
+const cardOf = (h, group) => {
+  const at = h.indexOf(`data-group="${group}"`);
+  return h.slice(at, h.indexOf('</ul>', at));
+};
+
+test('renderPrices: a card per coat type with every size at once, then cats, the extras and the note', () => {
   const h = renderPrices(seed);
-  assert.match(h, /class="tile sized hi"[^>]*data-group="Hosszú szőrű"/);
-  assert.equal((h.match(/class="all-sizes"/g) || []).length, 3);
-  assert.ok(h.includes(`9${NB}000${NB}Ft-tól`));
-  assert.ok(h.includes(NOTE_TEXT));
-  assert.ok(h.startsWith('<div class="bento">'));
-  assert.ok(h.includes('<div class="tile list"><p class="tl">Cica</p>'));
-  assert.ok(h.includes('<p class="tl">Hosszú szőrű <span class="tl-sub">nyírással, ollózással</span></p>'));
-  assert.equal((h.match(/class="tl-sub"/g) || []).length, 1, 'only the long-haired tile has the line');
+  assert.ok(h.startsWith('<div class="plist">'));
+  assert.deepEqual(groupsOf(h), ['Rövid szőrű', 'Hosszú szőrű', 'Trimmelés', 'Cica', 'Egyéb']);
+  for (const g of ['Rövid szőrű', 'Hosszú szőrű', 'Trimmelés']) {
+    const card = cardOf(h, g);
+    assert.equal((card.match(/<li>/g) || []).length, 3, g);
+    assert.ok(card.includes('<span class="psize">Kis<span class="tw"> testű</span></span>'), g);
+    assert.ok(card.includes('<span class="psize">Nagy<span class="tw"> testű</span></span>'), g);
+  }
+  assert.ok(cardOf(h, 'Trimmelés').includes(`<b class="pnum">18${NB}000</b> <span class="punit">Ft-tól</span>`));
+  assert.ok(cardOf(h, 'Rövid szőrű').includes(`<b class="pnum">7${NB}000</b> <span class="punit">Ft</span>`));
+  assert.ok(h.indexOf(NOTE_TEXT) > h.indexOf('data-group="Egyéb"'), 'the note comes last');
 });
+
+test('renderPrices: the names from the price poster, with the long-haired detail', () => {
+  const h = renderPrices(seed);
+  const caps = [...h.matchAll(/<h3 class="pcap">.*?<span>(.*?)<\/span><\/h3>/g)].map((m) => m[1]);
+  assert.deepEqual(caps, [
+    'Rövid szőrűek',
+    'Hosszú szőrűek <span class="pdetail">(nyírással/ollózással)</span>',
+    'Trimmelés',
+    'Cica kozmetika',
+  ]);
+});
+
+test('renderPrices: cat items are columns of the cat card, extras a list with their prices', () => {
+  const h = renderPrices(seed);
+  const cat = cardOf(h, 'Cica');
+  assert.equal((cat.match(/<li>/g) || []).length, 2);
+  assert.ok(cat.includes(`<span class="psize">Fürdéssel, nyírással</span><span class="pamt"><b class="pnum">9${NB}500</b> <span class="punit">Ft</span></span>`));
+  const extra = cardOf(h, 'Egyéb');
+  assert.ok(extra.startsWith('data-group="Egyéb"><h3 class="vh">Egyéb szolgáltatások</h3>'));
+  assert.equal((extra.match(/<li>/g) || []).length, 4);
+  assert.ok(extra.includes(`<span class="pname">Fülszőrszedés és tisztítás</span><span class="pdots" aria-hidden="true"></span><b>2${NB}000${NB}Ft</b>`));
+});
+
 test('renderPrices omits empty list groups', () => {
   const p = structuredClone(seed);
   p.lists[0].items = [];
-  assert.ok(!renderPrices(p).includes('>Cica<'));
+  const h = renderPrices(p);
+  assert.ok(!h.includes('Cica kozmetika'));
+  assert.deepEqual(groupsOf(h), ['Rövid szőrű', 'Hosszú szőrű', 'Trimmelés', 'Egyéb']);
 });
-test('renderPrices escapes group names and data-prices', () => {
+
+test('renderPrices escapes group and item names', () => {
   const p = structuredClone(seed);
   p.sized[0].group = 'A<b>&"\'';
+  p.lists[1].items[0].name = '<i>x</i>';
   const h = renderPrices(p);
-  assert.ok(!h.includes('A<b>'));
-  assert.ok(h.includes('A&lt;b&gt;&amp;&quot;&#39;'));
-  assert.match(h, /data-prices='\[\{&quot;num&quot;:&quot;\d[^']*'/);
+  assert.ok(!h.includes('A<b>') && !h.includes('<i>x'));
+  assert.ok(h.includes('data-group="A&lt;b&gt;&amp;&quot;&#39;"'));
+  assert.ok(h.includes('&lt;i&gt;x&lt;/i&gt;'));
 });
-test('renderSizeSwitch: first pressed, short labels', () => {
-  const h = renderSizeSwitch(seed.sizes);
-  assert.match(h, /data-size="0" aria-pressed="true">Kis<span class="tw"> testű<\/span>/);
-  assert.match(h, /data-size="2" aria-pressed="false"/);
-  assert.ok(h.startsWith('<div class="seg" role="group" aria-label="Kutyus mérete">'));
-});
+
 test('renderGallery empty → ""', () => assert.equal(renderGallery({ items: [] }), ''));
 test('renderGallery escapes captions, srcset, lazy, alt fallback', () => {
   const h = renderGallery({ items: [

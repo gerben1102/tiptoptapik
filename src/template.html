@@ -25,7 +25,7 @@
 </head>
 <body>
 <header class="nav">
-<a class="brand" href="#kezdo"><img src="assets/img/favicon.png" alt="" width="44" height="44">Tip-Top Tapik</a>
+<a class="brand" href="#kezdo"><img src="assets/img/logo-mark.webp" alt="" width="48" height="48">Tip-Top Tapik</a>
 <button class="menu-toggle" type="button" aria-controls="menu" aria-expanded="false" aria-label="Menü"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></button>
 <nav id="menu" class="menu" aria-label="Fő menü">
 <a href="#arak">Árak</a>
@@ -46,7 +46,7 @@
 <div class="mcta"><a class="btn btn-primary" href="#kapcsolat">Időpontot kérek</a><a class="btn btn-ghost" href="{{PHONE_HREF}}">Hívás: {{PHONE}}</a></div>
 </div>
 </section>
-<section id="arak" class="s prices"><div class="phead"><h2 class="serif">Árak</h2><div class="pside">{{SIZE_SWITCH}}<p class="breeds" data-breeds='["Például shih-tzu, yorkshire terrier, bolognese","Például puli, basset hound, cocker spániel","Például boxer, németjuhász, golden retriever"]'>Például shih-tzu, yorkshire terrier, bolognese</p></div></div>{{PRICES}}</section>
+<section id="arak" class="s prices"><div class="phead"><h2 class="serif">Árak</h2><ul class="pkey" aria-label="Kutyaméretek"><li><b>Kis testű:</b> például shih-tzu, yorkshire terrier, bolognese</li><li><b>Közepes testű:</b> például puli, basset hound, cocker spániel</li><li><b>Nagy testű:</b> például boxer, németjuhász, golden retriever</li></ul></div>{{PRICES}}</section>
 {{GALLERY}}
 <section id="rolam" class="s about">
 <h2 class="vh">Rólam</h2>
@@ -101,6 +101,7 @@
 <h3 class="tl">Cím</h3>
 <div>
 <p class="addr">{{ADDRESS}}</p>
+{{ENTRANCE}}
 <p class="hours">Időpont egyeztetés alapján</p>
 <div class="place-links">
 <a class="maps-primary" href="{{MAPS_GOOGLE}}" data-google="{{MAPS_GOOGLE}}" data-apple="{{MAPS_APPLE}}" target="_blank" rel="noopener">Útvonaltervezés</a>

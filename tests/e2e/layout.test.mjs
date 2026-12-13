@@ -54,6 +54,22 @@ for (const w of [375, 720, 1280]) {
 
 test('h1 text', async () => assert.equal((await page.textContent('h1')).replace(/\s+/g, ' ').trim().toUpperCase(), 'TIP-TOP TAPIK'));
 
+test('the header shows the whole logo, background included, round and sharp', async () => {
+  for (const [width, size] of [[375, 48], [1280, 56]]) {
+    const { p, context } = await open(width);
+    try {
+      const img = await p.$eval('header .brand img', async (el) => {
+        await el.decode();
+        const r = el.getBoundingClientRect();
+        return { src: el.getAttribute('src'), w: r.width, h: r.height, natural: el.naturalWidth, radius: getComputedStyle(el).borderRadius };
+      });
+      assert.deepEqual({ ...img, natural: img.natural >= 3 * size }, { src: 'assets/img/logo-mark.webp', w: size, h: size, natural: true, radius: '50%' }, `@${width}`);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test('subtitle', async () => assert.ok(await page.isVisible('text=Kutyakozmetika Ottinger Tímeától')));
 
 test('sections in order', async () => assert.deepEqual(
@@ -61,26 +77,72 @@ test('sections in order', async () => assert.deepEqual(
   ['kezdo', 'arak', 'galeria', 'rolam', 'kapcsolat'],
 ));
 
-test('prices readable without JS', async () => {
-  const { p, context } = await open(375, { javaScriptEnabled: false });
+// The prices as shown in each card: [caption, [[label, price], ...]].
+const priceCards = (p) => p.$$eval('#arak .pcard', (cards) => cards.map((c) => [
+  c.querySelector('.pcap').innerText.replace(/\s+/g, ' ').trim(),
+  [...c.querySelectorAll('.pcols li')].map((li) => [
+    li.querySelector('.psize').innerText.trim(),
+    li.querySelector('.pamt').innerText.replace(/\s+/g, ' ').trim(),
+  ]),
+]));
+
+test('prices: a card per coat type with every size at once, the same without JS', async () => {
+  const expected = [
+    ['Rövid szőrűek', [['Kis', '7 000 Ft'], ['Közepes', '8 000 Ft'], ['Nagy', '9 000 Ft']]],
+    ['Hosszú szőrűek (nyírással/ollózással)', [['Kis', '9 000 Ft-tól'], ['Közepes', '10 000 Ft-tól'], ['Nagy', '12 000 Ft-tól']]],
+    ['Trimmelés', [['Kis', '10 000 Ft-tól'], ['Közepes', '14 000 Ft-tól'], ['Nagy', '18 000 Ft-tól']]],
+    ['Cica kozmetika', [['Fürdés nélkül, nyírással', '7 000 Ft'], ['Fürdéssel, nyírással', '9 500 Ft']]],
+  ];
+  const normalize = (cards) => cards.map(([cap, cols]) => [cap, cols.map(([l, v]) => [l, v.replace(/ /g, ' ')])]);
+  for (const options of [{}, { javaScriptEnabled: false }]) {
+    const { p, context } = await open(375, options);
+    try {
+      assert.deepEqual(normalize(await priceCards(p)), expected, JSON.stringify(options));
+      assert.equal(await p.locator('#arak .pextra li').count(), 4);
+      assert.ok(await p.isVisible('text=Bűzmirigy kinyomása'));
+      assert.ok(await p.isVisible('text=2 000 Ft/fél óra'));
+      if (options.javaScriptEnabled === false) await shot(p, 'nojs-375');
+    } finally {
+      await context.close();
+    }
+  }
+  const wide = await open(1280);
   try {
-    assert.ok(await p.isVisible('text=12 000 Ft'));
-    assert.equal(await p.locator('.all-sizes:visible').count(), 3);
-    assert.equal(await p.locator('.seg:visible, .breeds:visible, .tile .price:visible, .price-size:visible').count(), 0);
-    await shot(p, 'nojs-375');
+    assert.deepEqual((await priceCards(wide.p))[0][1].map(([l]) => l), ['Kis testű', 'Közepes testű', 'Nagy testű']);
   } finally {
-    await context.close();
+    await wide.context.close();
   }
 });
 
-test('with JS the size switch replaces the all-sizes lists', async () => {
-  assert.ok(await page.isVisible('.seg button[aria-pressed="true"]'));
-  assert.equal(await page.locator('.all-sizes:visible').count(), 0);
-  assert.equal(await page.locator('.tile.sized .price:visible').count(), 3);
-  const breeds = JSON.parse(await page.getAttribute('p.breeds', 'data-breeds'));
-  assert.equal(breeds.length, 3);
-  assert.equal((await page.textContent('p.breeds')).trim(), breeds[0]);
-});
+for (const width of [320, 375]) {
+  test(`price cards fit a ${width}px phone: no price spills out of its column, the caption covers nothing`, async () => {
+    const { p, context } = await open(width);
+    try {
+      await p.evaluate(() => document.fonts.ready);
+      const bad = await p.$$eval('#arak .pcard', (cards) => cards.flatMap((c) => {
+        const out = [];
+        const cap = c.querySelector('.pcap').getBoundingClientRect();
+        for (const li of c.querySelectorAll('.pcols li')) {
+          const r = li.getBoundingClientRect();
+          if (cap.bottom > r.top) out.push(`${c.dataset.group}: caption over the prices`);
+          for (const el of li.querySelectorAll('.pnum, .punit, .psize')) {
+            const e = el.getBoundingClientRect();
+            if (e.left < r.left - 0.5 || e.right > r.right + 0.5) out.push(`${c.dataset.group}: ${el.textContent} spills out`);
+          }
+        }
+        const card = c.getBoundingClientRect();
+        if (cap.right > card.right) out.push(`${c.dataset.group}: caption wider than the card`);
+        return out;
+      }));
+      const spilled = await p.$$eval('#arak .pextra li', (rows) => rows
+        .filter((li) => li.querySelector('b').getBoundingClientRect().right > li.getBoundingClientRect().right + 0.5)
+        .map((li) => li.textContent));
+      assert.deepEqual([...bad, ...spilled], []);
+    } finally {
+      await context.close();
+    }
+  });
+}
 
 test('phone menu: toggle with JS, plain links without JS', async () => {
   const withJs = await open(375);
@@ -103,6 +165,7 @@ test('contact info + no fixed hours', async () => {
   assert.ok(await page.isVisible('#kapcsolat a[href="mailto:tiptoptapik@gmail.com"]'));
   assert.ok(await page.isVisible('text=Időpont egyeztetés alapján'));
   assert.ok(await page.isVisible('text=1156 Budapest, Páskomliget utca 19.'));
+  assert.ok(await page.isVisible('#kapcsolat >> text=Bejárat a park felől'));
   const text = await page.innerText('body');
   assert.doesNotMatch(text, /\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2}/, 'no opening-hour ranges');
   assert.doesNotMatch(text, /hétfő|szerda|csütörtök|péntek|szombat|vasárnap/i, 'no weekday schedule');

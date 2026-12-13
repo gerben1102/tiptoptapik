@@ -19,39 +19,52 @@ export function formatPrice(amount, from) {
   return `${num}${NB}${unit}`;
 }
 
-export function renderSizeSwitch(sizes) {
-  const buttons = sizes.map((s, i) => {
-    const [first, ...rest] = String(s).split(' ');
-    const tail = rest.length ? `<span class="tw"> ${escapeHtml(rest.join(' '))}</span>` : '';
-    return `<button type="button" data-size="${i}" aria-pressed="${i === 0}">${escapeHtml(first)}${tail}</button>`;
-  }).join('');
-  return `<div class="seg" role="group" aria-label="Kutyus mérete">${buttons}</div>`;
+const NOTE = `Az árak a rendszeresen karbantartott kutyusokra vonatkoznak. Elhanyagolt, csomós szőrzet esetén az alapáron felül, a többletidő függvényében 2${NB}000${NB}Ft/fél óra felár kerül felszámításra.`;
+// Names as on Timi's price poster. The group names in data/prices.json (and in the sheet) stay as they are.
+const LABEL = { 'Rövid szőrű': 'Rövid szőrűek', 'Hosszú szőrű': 'Hosszú szőrűek', Cica: 'Cica kozmetika' };
+const DETAIL = { 'Hosszú szőrű': '(nyírással/ollózással)' };
+// This list group is a compact list of small services; every other group is a card of price columns.
+const EXTRAS = 'Egyéb';
+const PAW = '<svg class="paw" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">'
+  + '<ellipse cx="5.4" cy="10.4" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.9" rx="2.2" ry="2.8"/>'
+  + '<ellipse cx="14.6" cy="5.9" rx="2.2" ry="2.8"/><ellipse cx="18.6" cy="10.4" rx="2.2" ry="2.7"/>'
+  + '<path d="M12 11.4c-2.7 0-6 3.8-6 6.5 0 1.8 1.4 2.6 3 2.6 1.2 0 1.9-.6 3-.6s1.8.6 3 .6c1.6 0 3-.8 3-2.6 0-2.7-3.3-6.5-6-6.5z"/></svg>';
+
+// "Kis testű" -> "Kis", with " testű" shown from tablet width up.
+function sizeLabel(size) {
+  const [first, ...rest] = String(size).split(' ');
+  return escapeHtml(first) + (rest.length ? `<span class="tw"> ${escapeHtml(rest.join(' '))}</span>` : '');
 }
 
-const NOTE = 'Az árak a rendszeresen karbantartott kutyusokra vonatkoznak. Elhanyagolt, csomós szőrzet esetén az alapáron felül, a többletidő függvényében 2 000 Ft/fél óra felár kerül felszámításra.';
-// A second line under a group's name, from Timi's price list. The fixed group names stay as they are in the sheet.
-const GROUP_DETAIL = { 'Hosszú szőrű': 'nyírással, ollózással' };
-
-export function renderPrices(prices) {
-  const { sizes, sized, lists } = prices;
-  const sizedTiles = sized.map((g) => {
-    const parts = g.prices.map((p) => priceParts(p.amount, p.from));
-    const hi = g.group === 'Hosszú szőrű' ? ' hi' : '';
-    const all = g.prices.map((p, i) =>
-      `<li><span>${escapeHtml(sizes[i])}</span><b>${escapeHtml(formatPrice(p.amount, p.from))}</b></li>`).join('');
-    return `<div class="tile sized${hi}" data-group="${escapeHtml(g.group)}" data-prices='${escapeHtml(JSON.stringify(parts))}'>`
-      + `<p class="tl">${escapeHtml(g.group)}`
-      + (GROUP_DETAIL[g.group] ? ` <span class="tl-sub">${escapeHtml(GROUP_DETAIL[g.group])}</span>` : '')
-      + '</p>'
-      + `<div><p class="price"><b class="price-num">${escapeHtml(parts[0].num)}</b><span class="price-unit">${escapeHtml(parts[0].unit)}</span></p>`
-      + `<p class="price-size">${escapeHtml(sizes[0])}</p></div>`
-      + `<ul class="all-sizes">${all}</ul></div>`;
+// cols: [{ label (HTML), amount, from }]
+function priceCard(group, cols) {
+  const name = escapeHtml(LABEL[group] ?? group)
+    + (DETAIL[group] ? ` <span class="pdetail">${escapeHtml(DETAIL[group])}</span>` : '');
+  const items = cols.map(({ label, amount, from }) => {
+    const { num, unit } = priceParts(amount, from);
+    return `<li><span class="psize">${label}</span>`
+      + `<span class="pamt"><b class="pnum">${escapeHtml(num)}</b> <span class="punit">${escapeHtml(unit)}</span></span></li>`;
   }).join('');
-  const listTiles = lists.filter((g) => g.items.length > 0).map((g) =>
-    `<div class="tile list"><p class="tl">${escapeHtml(g.group)}</p>`
-    + g.items.map((it) => `<p class="pr"><span>${escapeHtml(it.name)}</span><b>${escapeHtml(formatPrice(it.amount, it.from))}</b></p>`).join('')
-    + '</div>').join('');
-  return `<div class="bento">${sizedTiles}${listTiles}<div class="tile note"><p>${escapeHtml(NOTE)}</p></div></div>`;
+  return `<div class="pcard" data-group="${escapeHtml(group)}"><h3 class="pcap">${PAW}<span>${name}</span></h3>`
+    + `<ul class="pcols">${items}</ul></div>`;
+}
+
+function extrasList(group, items) {
+  const rows = items.map((it) => `<li>${PAW}<span class="pname">${escapeHtml(it.name)}</span>`
+    + `<span class="pdots" aria-hidden="true"></span><b>${escapeHtml(formatPrice(it.amount, it.from))}</b></li>`).join('');
+  return `<div class="pextra" data-group="${escapeHtml(group)}"><h3 class="vh">${escapeHtml(group)} szolgáltatások</h3><ul>${rows}</ul></div>`;
+}
+
+// One card per coat type with every size side by side, then the cat card, the extras and the note.
+export function renderPrices({ sizes, sized, lists }) {
+  const listed = lists.filter((g) => g.items.length > 0);
+  const parts = [
+    ...sized.map((g) => priceCard(g.group, g.prices.map((p, i) => ({ ...p, label: sizeLabel(sizes[i]) })))),
+    ...listed.filter((g) => g.group !== EXTRAS)
+      .map((g) => priceCard(g.group, g.items.map((it) => ({ ...it, label: escapeHtml(it.name) })))),
+    ...listed.filter((g) => g.group === EXTRAS).map((g) => extrasList(g.group, g.items)),
+  ];
+  return `<div class="plist">${parts.join('')}<div class="pnote">${PAW}<p>${escapeHtml(NOTE)}</p></div></div>`;
 }
 
 const PAUSE = '<svg class="i-pause" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4v12M13 4v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';

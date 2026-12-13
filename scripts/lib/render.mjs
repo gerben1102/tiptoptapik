@@ -28,7 +28,9 @@ export function renderSizeSwitch(sizes) {
   return `<div class="seg" role="group" aria-label="Kutyus mérete">${buttons}</div>`;
 }
 
-const NOTE = 'Ha a kutyus állapota vagy viselkedése miatt a kozmetika jóval tovább tart a szokásosnál, a többletidőt felszámolom.';
+const NOTE = 'Az árak a rendszeresen karbantartott kutyusokra vonatkoznak. Elhanyagolt, csomós szőrzet esetén az alapáron felül, a többletidő függvényében 2 000 Ft/fél óra felár kerül felszámításra.';
+// A second line under a group's name, from Timi's price list. The fixed group names stay as they are in the sheet.
+const GROUP_DETAIL = { 'Hosszú szőrű': 'nyírással, ollózással' };
 
 export function renderPrices(prices) {
   const { sizes, sized, lists } = prices;
@@ -38,7 +40,9 @@ export function renderPrices(prices) {
     const all = g.prices.map((p, i) =>
       `<li><span>${escapeHtml(sizes[i])}</span><b>${escapeHtml(formatPrice(p.amount, p.from))}</b></li>`).join('');
     return `<div class="tile sized${hi}" data-group="${escapeHtml(g.group)}" data-prices='${escapeHtml(JSON.stringify(parts))}'>`
-      + `<p class="tl">${escapeHtml(g.group)}</p>`
+      + `<p class="tl">${escapeHtml(g.group)}`
+      + (GROUP_DETAIL[g.group] ? ` <span class="tl-sub">${escapeHtml(GROUP_DETAIL[g.group])}</span>` : '')
+      + '</p>'
       + `<div><p class="price"><b class="price-num">${escapeHtml(parts[0].num)}</b><span class="price-unit">${escapeHtml(parts[0].unit)}</span></p>`
       + `<p class="price-size">${escapeHtml(sizes[0])}</p></div>`
       + `<ul class="all-sizes">${all}</ul></div>`;

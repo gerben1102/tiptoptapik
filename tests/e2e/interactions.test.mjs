@@ -44,8 +44,8 @@ async function fillForm(p, over = {}) {
 test('size switch', () => withPage(site.url, {}, async (p) => {
   await p.click('.seg button[data-size="2"]');
   const tile = p.locator('.tile.sized[data-group="Trimmelés"]');
-  assert.equal(await tile.locator('.price-num').textContent(), '15 000');
-  assert.equal(await tile.locator('.price-unit').textContent(), 'Ft');
+  assert.equal(await tile.locator('.price-num').textContent(), '18 000');
+  assert.equal(await tile.locator('.price-unit').textContent(), 'Ft-tól');
   assert.equal(await tile.locator('.price-size').textContent(), 'Nagy testű');
   assert.match(await p.textContent('.breeds'), /golden retriever/);
   assert.equal(await p.locator('.seg button[data-size="2"]').getAttribute('aria-pressed'), 'true');

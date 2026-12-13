@@ -68,7 +68,7 @@ test('font preloads use crossorigin and hero fonts', () => withBuild({}, ({ read
   }
 }));
 
-test('prices rendered into HTML', () => withBuild({}, ({ read }) => assert.ok(read('index.html').includes('15\u00a0000'))));
+test('prices rendered into HTML', () => withBuild({}, ({ read }) => assert.ok(read('index.html').includes('18\u00a0000'))));
 
 test('assets copied', () => withBuild({}, ({ exists, read }) => {
   assert.ok(exists('assets/fonts/inter-latin-ext-wght-normal.woff2'));

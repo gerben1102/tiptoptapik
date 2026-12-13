@@ -203,6 +203,7 @@ h2.serif { font-family: var(--serif); font-size: 76px; font-weight: 400; line-he
 .tile.sized { min-height: 170px; justify-content: space-between; container-type: inline-size; }
 .tile.hi { background: var(--silver); color: var(--ox); }
 .tl { font-size: 18px; font-weight: 600; }
+.tl-sub { display: block; margin-top: 2px; font-size: 15px; font-weight: 400; opacity: .75; }
 .price {
   display: flex; align-items: baseline; gap: 10px; white-space: nowrap;
   font-family: var(--serif); font-size: min(72px, 33cqi); line-height: .9; letter-spacing: -.02em;

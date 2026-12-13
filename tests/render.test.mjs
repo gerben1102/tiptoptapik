@@ -8,8 +8,8 @@ import { variantPaths } from '../scripts/lib/gallery.mjs';
 
 const seed = JSON.parse(readFileSync(new URL('../data/prices.json', import.meta.url), 'utf8'));
 const config = JSON.parse(readFileSync(new URL('../site.config.json', import.meta.url), 'utf8'));
-const NOTE_TEXT = 'Ha a kutyus állapota vagy viselkedése miatt a kozmetika jóval tovább tart a szokásosnál, a többletidőt felszámolom.';
 const NB = ' ';
+const NOTE_TEXT = `Az árak a rendszeresen karbantartott kutyusokra vonatkoznak. Elhanyagolt, csomós szőrzet esetén az alapáron felül, a többletidő függvényében 2${NB}000${NB}Ft/fél óra felár kerül felszámításra.`;
 
 test('formatAmount groups thousands with NBSP', () => {
   assert.equal(formatAmount(6000), `6${NB}000`);
@@ -26,6 +26,8 @@ test('renderPrices: highlight + all-sizes list for no-JS', () => {
   assert.ok(h.includes(NOTE_TEXT));
   assert.ok(h.startsWith('<div class="bento">'));
   assert.ok(h.includes('<div class="tile list"><p class="tl">Cica</p>'));
+  assert.ok(h.includes('<p class="tl">Hosszú szőrű <span class="tl-sub">nyírással, ollózással</span></p>'));
+  assert.equal((h.match(/class="tl-sub"/g) || []).length, 1, 'only the long-haired tile has the line');
 });
 test('renderPrices omits empty list groups', () => {
   const p = structuredClone(seed);
@@ -38,7 +40,7 @@ test('renderPrices escapes group names and data-prices', () => {
   const h = renderPrices(p);
   assert.ok(!h.includes('A<b>'));
   assert.ok(h.includes('A&lt;b&gt;&amp;&quot;&#39;'));
-  assert.match(h, /data-prices='\[\{&quot;num&quot;:&quot;6[^']*'/);
+  assert.match(h, /data-prices='\[\{&quot;num&quot;:&quot;\d[^']*'/);
 });
 test('renderSizeSwitch: first pressed, short labels', () => {
   const h = renderSizeSwitch(seed.sizes);

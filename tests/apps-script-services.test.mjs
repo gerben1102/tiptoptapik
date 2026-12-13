@@ -6,21 +6,21 @@ import { validate as validateUpload } from '../scripts/lib/images.mjs';
 
 const pricesJson = readFileSync(new URL('../data/prices.json', import.meta.url), 'utf8');
 const seedRows = [
-  ['Rövid szőrű', 'Kis testű', 6000, false],
-  ['Rövid szőrű', 'Közepes testű', 7000, false],
-  ['Rövid szőrű', 'Nagy testű', 8000, false],
-  ['Hosszú szőrű', 'Kis testű', 7000, false],
-  ['Hosszú szőrű', 'Közepes testű', 8000, false],
-  ['Hosszú szőrű', 'Nagy testű', 10000, true],
-  ['Trimmelés', 'Kis testű', 9000, true],
-  ['Trimmelés', 'Közepes testű', 12000, false],
-  ['Trimmelés', 'Nagy testű', 15000, false],
-  ['Cica', 'Fürdés nélkül', 6000, false],
-  ['Cica', 'Fürdéssel', 8000, false],
+  ['Rövid szőrű', 'Kis testű', 7000, false],
+  ['Rövid szőrű', 'Közepes testű', 8000, false],
+  ['Rövid szőrű', 'Nagy testű', 9000, false],
+  ['Hosszú szőrű', 'Kis testű', 9000, true],
+  ['Hosszú szőrű', 'Közepes testű', 10000, true],
+  ['Hosszú szőrű', 'Nagy testű', 12000, true],
+  ['Trimmelés', 'Kis testű', 10000, true],
+  ['Trimmelés', 'Közepes testű', 14000, true],
+  ['Trimmelés', 'Nagy testű', 18000, true],
+  ['Cica', 'Fürdés nélkül, nyírással', 7000, false],
+  ['Cica', 'Fürdéssel, nyírással', 9500, false],
   ['Egyéb', 'Karomvágás', 1000, false],
+  ['Egyéb', 'Fülszőrszedés és tisztítás', 2000, false],
+  ['Egyéb', 'Egészségügyi nyírás', 3000, false],
   ['Egyéb', 'Bűzmirigy kinyomása', 1500, false],
-  ['Egyéb', 'Fülszőrszedés, tisztítás', 1500, false],
-  ['Egyéb', 'Egészségügyi nyírás', 2000, false],
 ];
 const DEV = 'dev@example.com';
 const TIMI = 'tiptoptapik@gmail.com';

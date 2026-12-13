@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEntry, addToGallery, variantPaths } from '../scripts/lib/gallery.mjs';
+import { makeEntry, addToGallery, variantPaths, parseOrder, orderItems } from '../scripts/lib/gallery.mjs';
 
 const base = { id: '2024-05-01-a', caption: 'Cica', date: '2024-05-01', width: 10, height: 10 };
 const a = { ...base };
@@ -75,4 +75,33 @@ test('variantPaths', () => {
   assert.equal(p.webp[480], 'images/gallery/x-480.webp');
   assert.equal(p.webp[1600], 'images/gallery/x-1600.webp');
   assert.equal(p.jpg, 'images/gallery/x-960.jpg');
+});
+
+test('parseOrder: one id per line, notes after #, blank and comment lines skipped, CRLF ok', () => {
+  const text = '# fejléc\n\n2026-12-13-munka02  # husky\r\n  2026-12-13-munka01\t#bulldog\n#2026-12-13-munka09\n2026-12-13-munka03';
+  assert.deepEqual(parseOrder(text), ['2026-12-13-munka02', '2026-12-13-munka01', '2026-12-13-munka03']);
+});
+
+test('parseOrder: an id listed twice keeps its first place; empty input is an empty list', () => {
+  assert.deepEqual(parseOrder('b\na\nb\n'), ['b', 'a']);
+  assert.deepEqual(parseOrder(''), []);
+  assert.deepEqual(parseOrder(undefined), []);
+});
+
+test('orderItems: listed photos follow the list; unknown ids are skipped', () => {
+  const items = ['a', 'b', 'c'].map((id) => ({ id }));
+  assert.deepEqual(orderItems(items, ['c', 'x', 'a', 'b']).map((i) => i.id), ['c', 'a', 'b']);
+});
+
+test('orderItems: photos missing from the list lead, in gallery order (new uploads)', () => {
+  const items = ['new2', 'new1', 'a', 'b', 'c'].map((id) => ({ id }));
+  assert.deepEqual(orderItems(items, ['c', 'b', 'a']).map((i) => i.id), ['new2', 'new1', 'c', 'b', 'a']);
+  assert.deepEqual(orderItems(items, []).map((i) => i.id), ['new2', 'new1', 'a', 'b', 'c']);
+});
+
+test('orderItems does not mutate its input', () => {
+  const items = [{ id: 'a' }, { id: 'b' }];
+  const copy = structuredClone(items);
+  orderItems(items, ['b', 'a']);
+  assert.deepEqual(items, copy);
 });

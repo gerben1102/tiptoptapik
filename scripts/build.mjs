@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   escapeHtml, renderPrices, renderGallery, renderJsonLd,
 } from './lib/render.mjs';
+import { parseOrder, orderItems } from './lib/gallery.mjs';
 import { mapsLinks } from '../src/js/helpers.js';
 
 export function fillTemplate(tpl, values) {
@@ -41,6 +42,10 @@ export async function build({ root = process.cwd(), outDir = 'dist', config } = 
   if (!config.baseUrl.endsWith('/')) config = { ...config, baseUrl: config.baseUrl + '/' };
   const prices = await readJson(path.join(root, 'data/prices.json'));
   const gallery = await readJson(path.join(root, 'data/gallery.json'));
+  const orderFile = path.join(root, 'data/galeria-sorrend.txt');
+  if (await exists(orderFile)) {
+    gallery.items = orderItems(gallery.items || [], parseOrder(await fs.readFile(orderFile, 'utf8')));
+  }
   const b = config.business;
 
   const address = `${b.postalCode} ${b.city}, ${b.street}`;

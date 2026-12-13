@@ -11,7 +11,7 @@ Egyoldalas, statikus weboldal egy kutyakozmetika számára (Ottinger Tímea). Eg
 ## Felépítés
 
 - `src/`: a sablonok, a stílus és a böngészős JavaScript.
-- `data/`: az oldal adatai (`gallery.json`, árak).
+- `data/`: az oldal adatai (`gallery.json`, `galeria-sorrend.txt`, árak).
 - `images/gallery/`: a galéria feldolgozott képei.
 - `scripts/`: az építő és a képfeldolgozó szkriptek.
 - `apps-script/`: a Google Apps Script forrása (Timi fiókjában fut).
@@ -25,13 +25,26 @@ Egyoldalas, statikus weboldal egy kutyakozmetika számára (Ottinger Tímea). Eg
 - `npm run build`: az oldal építése, a kimenet a `dist/` mappába kerül.
 - `npm run test:e2e`: a böngészős tesztek. Friss gépen egyszer futtasd: `npx playwright install chromium`.
 
+## A galéria sorrendje
+
+A képek sorrendjét a `data/galeria-sorrend.txt` adja meg: soronként egy kép azonosítója, a `#` után egy rövid leírás arról, mi van a képen. Ahogy a sorok fentről lefelé következnek, úgy jönnek a képek az oldalon balról jobbra.
+
+Átrendezés a GitHub weboldalán:
+
+1. Nyisd meg a `data/galeria-sorrend.txt` fájlt, és kattints a ceruza ikonra (Edit).
+2. Vágj ki egy teljes sort, és illeszd be oda, ahol a képet látni szeretnéd.
+3. Kattints a Commit changes gombra, és mentsd a `main` ágra. A deploy magától lefut, 1–2 perc múlva él.
+
+Az e-mailben érkező új képek maguktól a sáv elejére kerülnek, a fájlt ehhez nem kell szerkeszteni. Ha egy új képet máshová szeretnél, írd be az azonosítóját a kívánt helyre. Egy fájlban nem szereplő azonosítót a build kihagy, így egy elírt sor nem rontja el az oldalt.
+
 ## Kép törlése
 
 1. Töröld az elemet a `data/gallery.json` fájlból.
 2. Töröld a hozzá tartozó 4 fájlt az `images/gallery/` mappából: `<id>-480.webp`, `<id>-960.webp`, `<id>-1600.webp` és `<id>-960.jpg`.
-3. Commitold a `main` ágra. A deploy magától lefut.
+3. Töröld a sorát a `data/galeria-sorrend.txt` fájlból is.
+4. Commitold a `main` ágra. A deploy magától lefut.
 
-Az `<id>` az elem `id` mezője, például `2026-12-08-munka01`.
+Az `<id>` az elem `id` mezője, például `2026-12-13-munka01`.
 
 ## Dokumentáció
 

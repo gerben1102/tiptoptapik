@@ -39,6 +39,26 @@ export function addToGallery(g, entries) {
   return { ...g, items };
 }
 
+// The hand-kept order in data/galeria-sorrend.txt: one id per line, "#" starts a note, blank lines
+// are skipped. An id listed twice counts once, at its first place.
+export function parseOrder(text) {
+  const ids = new Set();
+  for (const line of String(text ?? '').split('\n')) {
+    const id = line.split('#')[0].trim();
+    if (id) ids.add(id);
+  }
+  return [...ids];
+}
+
+// Photos missing from the list come first, in gallery.json order (newest first), so a new upload
+// leads the strip without anyone touching the list. Then the listed ones, in list order. Listed ids
+// that are not in the gallery are skipped.
+export function orderItems(items, ids) {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const listed = new Set(ids);
+  return [...items.filter((i) => !listed.has(i.id)), ...ids.filter((id) => byId.has(id)).map((id) => byId.get(id))];
+}
+
 export function variantPaths(id) {
   const d = 'images/gallery';
   return {

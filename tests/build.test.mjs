@@ -91,3 +91,33 @@ test('refuses outDir equal to root or an ancestor', async () => {
   await assert.rejects(() => build({ root, outDir: root, config: baseConfig }));
   await assert.rejects(() => build({ root, outDir: path.dirname(root), config: baseConfig }));
 });
+
+test('the gallery strip follows data/galeria-sorrend.txt, and every photo in it is listed there', () => withBuild({}, ({ read }) => {
+  const ids = [...read('index.html').matchAll(/<img src="images\/gallery\/([^"]+)-960\.jpg"/g)].map((m) => m[1]);
+  const listed = fs.readFileSync(path.join(root, 'data/galeria-sorrend.txt'), 'utf8')
+    .split('\n').map((l) => l.split('#')[0].trim()).filter(Boolean);
+  const gallery = JSON.parse(fs.readFileSync(path.join(root, 'data/gallery.json'), 'utf8'));
+  assert.deepEqual(ids, listed);
+  assert.deepEqual([...ids].sort(), gallery.items.map((i) => i.id).sort());
+}));
+
+test('build orders the gallery by galeria-sorrend.txt; photos missing from it lead; no file keeps gallery.json order', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ttt-order-'));
+  try {
+    fs.cpSync(path.join(root, 'src'), path.join(tmp, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'data'));
+    fs.copyFileSync(path.join(root, 'data/prices.json'), path.join(tmp, 'data/prices.json'));
+    const item = (id) => ({ id, caption: '', date: '2026-12-13', width: 3, height: 4 });
+    fs.writeFileSync(path.join(tmp, 'data/gallery.json'), JSON.stringify({ items: ['uj', 'a', 'b', 'c'].map(item) }));
+    const order = async () => {
+      await build({ root: tmp, outDir: 'dist', config: baseConfig });
+      const html = fs.readFileSync(path.join(tmp, 'dist/index.html'), 'utf8');
+      return [...html.matchAll(/<img src="images\/gallery\/([^"]+)-960\.jpg"/g)].map((m) => m[1]);
+    };
+    assert.deepEqual(await order(), ['uj', 'a', 'b', 'c']);
+    fs.writeFileSync(path.join(tmp, 'data/galeria-sorrend.txt'), '# megjegyzés\nc  # harmadik\na\nnincs-ilyen\nb\n');
+    assert.deepEqual(await order(), ['uj', 'c', 'a', 'b']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

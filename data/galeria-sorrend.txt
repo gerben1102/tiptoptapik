@@ -1,0 +1,30 @@
+# A „Korábbi munkáim” sáv sorrendje.
+#
+# Ahogy itt fentről lefelé következnek a sorok, úgy jönnek a képek az oldalon balról jobbra.
+# Egy sor = egy kép. Áthelyezés: az egész sort kivágod, és máshová beilleszted.
+# A # utáni rész csak megjegyzés (mi van a képen), az oldalon nem jelenik meg.
+#
+# Az e-mailben érkező új képek maguktól a sáv elejére kerülnek, ezt a fájlt nem kell hozzá
+# szerkeszteni. Ha egy új képet máshová szeretnél, írd be ide az azonosítóját a kívánt helyre
+# (az azonosítót a data/gallery.json fájlban találod, az "id" mezőben).
+
+2026-12-13-munka01  # fekete-fehér kutyus rénszarvas-agancsokkal a hóban
+2026-12-13-munka02  # szürke szakállas kutyus, simogató kézzel
+2026-12-13-munka03  # fehér kutyus mancsos takarón, félrebillentett fejjel
+2026-12-13-munka04  # fekete cocker spániel rózsaszín nyakörvvel
+2026-12-13-munka05  # fekete-fehér kutyus „Lucky Dog” feliratú takarón
+2026-12-13-munka06  # fehér spicc rózsaszín téglafal előtt
+2026-12-13-munka07  # fehér, hegyes fülű kutyus nyelvet öltve, mancsos takarón
+2026-12-13-munka08  # sötétszürke kutyus piros nyakörvvel, „Lucky Dog” takarón
+2026-12-13-munka09  # fekete-fehér kutyus piros nyakörvvel, csempén ülve
+2026-12-13-munka10  # angol bulldog
+2026-12-13-munka11  # fehér kutyus két lábra állva, csempén
+2026-12-13-munka12  # szürke uszkár, simogató kézzel
+2026-12-13-munka13  # fehér kutyus nyelvet öltve, csempén
+2026-12-13-munka14  # sötét szakállas kutyus rózsaszín háttér előtt
+2026-12-13-munka15  # husky egy kék és egy barna szemmel
+2026-12-13-munka16  # airedale terrier
+2026-12-13-munka17  # fehér kutyus karácsonyfa előtt, piros takarón
+2026-12-13-munka18  # fehér, hegyes fülű kutyus karácsonyfa előtt
+2026-12-13-munka19  # fehér kutyus szürke fülekkel, karácsonyfa előtt
+2026-12-13-munka20  # szürke-fehér shih-tzu rózsaszín háttér előtt

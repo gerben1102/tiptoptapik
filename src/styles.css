@@ -175,8 +175,9 @@ html:not(:has(#galeria)) a[href="#galeria"] { display: none; }
 .t1, .t2 { display: block; font-size: 82px; line-height: .84; }
 .t2 { padding-left: .9em; font-style: italic; }
 .sub { margin-top: 14px; font-size: 16px; font-weight: 500; line-height: normal; }
-.dog { width: 300px; margin: 18px auto -10px; }
-.dog img { width: 100%; height: auto; }
+/* The photo runs edge to edge with no frame: full width on phones, on the right from tablet width up. */
+.photo { max-width: none; margin: 24px calc(-1 * var(--gut)) 0; }
+.photo img { width: 100%; height: auto; }
 .corner { margin-top: 26px; }
 .corner p { opacity: .85; }
 .round { display: none; }
@@ -188,8 +189,7 @@ h2.serif { font-family: var(--serif); font-size: 76px; font-weight: 400; line-he
 
 /* ---------- Prices: a card per coat type with every size side by side, as on Timi's price poster ---------- */
 .phead { margin-bottom: 40px; }
-.pkey { margin: 20px 0 0; padding: 0; list-style: none; font-size: 15px; opacity: .8; }
-.pkey b { font-weight: 600; }
+.plead { max-width: 34em; margin: 20px 0 0; font-size: 15px; opacity: .8; }
 .tw { display: none; }
 .plist { display: grid; gap: 34px; }
 .pcard { container-type: inline-size; padding: 0 10px 24px; border: 1px solid rgba(234, 196, 212, .45); border-radius: 28px; }
@@ -210,7 +210,9 @@ h2.serif { font-family: var(--serif); font-size: 76px; font-weight: 400; line-he
 }
 .pcols li + li { border-left: 1px solid rgba(234, 196, 212, .35); }
 .psize { font-size: 15px; line-height: 1.3; opacity: .85; }
-.pamt { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 5px; font-family: var(--serif); line-height: 1; }
+/* Example breeds right under the size; the price stays at the bottom, level across the card. */
+.pbreed { margin-top: -2px; font-size: 13px; font-style: italic; line-height: 1.3; opacity: .7; text-wrap: balance; }
+.pamt { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 5px; font-family: var(--serif); line-height: 1; }
 .pnum { font-size: clamp(28px, 9.5cqi, 64px); font-weight: 400; letter-spacing: -.02em; white-space: nowrap; }
 .punit { font-size: clamp(16px, 4.4cqi, 26px); white-space: nowrap; }
 /* Small services: a pink box, name ...... price, in two columns from tablet width. */
@@ -355,8 +357,15 @@ mark.todo {
   .tw { display: inline; }
   .pextra ul { columns: 2; }
   .t1, .t2 { font-size: 120px; }
-  .dog { width: 360px; }
-  .mcta { grid-template-columns: 1fr 1fr; }
+  /* Title on top, then the text on the left and the photo on the right, reaching the screen edge. */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) calc(50vw - var(--gut)); column-gap: 28px; align-items: end; }
+  .ttl, .sub { grid-column: 1 / -1; }
+  .photo { grid-column: 2; grid-row: 3; margin: 36px calc(-1 * var(--gut)) 0 0; }
+  .photo img {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18%);
+    mask-image: linear-gradient(to right, transparent, #000 18%);
+  }
+  .corner { grid-column: 1; grid-row: 3; }
   .s { padding: 96px var(--gut); }
   h2.serif { font-size: 96px; }
   .q { font-size: 64px; }
@@ -393,14 +402,21 @@ mark.todo {
   .hero {
     position: relative; display: flex; flex-direction: column; align-items: flex-start;
     height: clamp(560px, 61vw, 780px);
+    /* Taller on big screens, up to the space under the menu bar, so the photo can fill the right side. */
+    height: max(560px, min(61vw, 780px), min(61vw, 100svh - 100px, 1000px));
     padding: min(64px, 5vw) var(--gut) min(80px, 6.25vw);
     overflow: hidden;
   }
   .ttl { position: relative; z-index: 2; margin-left: -12px; }
   .t1, .t2 { font-size: min(176px, 13.75vw); }
   .sub { position: relative; z-index: 2; margin: 30px 0 0 -2px; font-size: 21px; }
-  .dog { position: absolute; right: calc(var(--gut) + 16px); bottom: -8px; width: auto; height: min(700px, 54.7vw); margin: 0; }
-  .dog img { width: auto; height: 100%; max-width: none; }
+  /* The whole photo at the hero's full height, flush with the top, bottom and right edge; its left edge fades out. */
+  .photo { position: absolute; top: 0; right: 0; width: auto; height: 100%; aspect-ratio: 724 / 1003; margin: 0; }
+  .photo img {
+    width: 100%; height: 100%; object-fit: cover;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 24%);
+    mask-image: linear-gradient(to right, transparent, #000 24%);
+  }
   .corner { position: relative; z-index: 2; width: 300px; margin-top: auto; }
   .round { display: grid; place-items: center; width: 56px; height: 56px; margin-top: 22px; border: 1px solid var(--pink); border-radius: 50%; }
   .mcta { display: none; }
@@ -409,12 +425,13 @@ mark.todo {
   h2.serif { font-size: min(120px, 9.375vw); }
 
   .phead { display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; margin-bottom: 56px; }
-  .pkey { flex: none; margin: 0; }
+  .plead { flex: 0 1 380px; margin: 0; }
   .plist { gap: 44px; }
   .pcard { padding: 0 24px 30px; }
   .pcap { margin: -26px 0 24px 12px; padding: 9px 24px 9px 16px; border-radius: 26px; font-size: 32px; }
   .pcap .paw { width: 22px; height: 22px; }
   .psize { font-size: 17px; }
+  .pbreed { font-size: 15px; }
   .pextra { padding: 22px 34px; }
   .pnote { padding: 26px 34px; font-size: 24px; }
 

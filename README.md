@@ -46,6 +46,14 @@ Az e-mailben érkező új képek maguktól a sáv elejére kerülnek, a fájlt e
 
 Az `<id>` az elem `id` mezője, például `2026-12-13-munka01`.
 
+## A nyitókép
+
+A kezdő rész fotója az `assets/img/hero.webp` és tartalékként az `assets/img/hero.jpg` (az eredeti: `assets/source/hero-original.jpg`). Cseréjekor mindkét fájlt cseréld, és ha a kép mérete más, írd át a szélességét és magasságát a `src/template.html` `<img>` sorában és a `src/styles.css` `aspect-ratio` értékében. A teljes kép mindig látszik, a stílus nem vág le belőle.
+
+## Fajtapéldák az áraknál
+
+Az árkártyákon a testméretek alatti példa fajtákat a `scripts/lib/render.mjs` `BREEDS` táblája adja, szőrzettípusonként és méretenként. A kulcsok ugyanazok a nevek, mint az ártáblázatban (`Rövid szőrű`, `Kis testű` és így tovább). Ha egy csoportot vagy méretet átneveznek a táblázatban, a régi névhez írt példák eltűnnek, amíg itt is át nem írod a nevet.
+
 ## Dokumentáció
 
 - [Beállítási útmutató](docs/beallitas.md): lépésenként, a fejlesztőnek.

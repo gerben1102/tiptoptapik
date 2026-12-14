@@ -68,6 +68,21 @@ test('font preloads use crossorigin and hero fonts', () => withBuild({}, ({ read
   }
 }));
 
+test('the hero shows the photo, webp first, at its real size, loaded first, with a description', () => withBuild({}, ({ read }) => {
+  const html = read('index.html');
+  const hero = html.slice(html.indexOf('<section id="kezdo"'), html.indexOf('</section>', html.indexOf('<section id="kezdo"')));
+  assert.match(hero, /<picture class="photo"><source type="image\/webp" srcset="assets\/img\/hero\.webp"><img src="assets\/img\/hero\.jpg" alt="[^"]+" width="724" height="1003" fetchpriority="high"><\/picture>/);
+  assert.ok(!html.includes('dog.webp') && !html.includes('dog.png'));
+}));
+
+test('the prices head has no separate size key; the examples are in the cards', () => withBuild({}, ({ read }) => {
+  const html = read('index.html');
+  const head = html.slice(html.indexOf('<div class="phead">'), html.indexOf('<div class="plist">'));
+  assert.ok(!head.includes('pkey') && !head.includes('Például'));
+  assert.match(head, /<p class="plead">[^<]+<\/p>/);
+  assert.equal((html.match(/class="pbreed"/g) || []).length, 9);
+}));
+
 test('the entrance shows under the address, and nothing when it is not set', async () => {
   await withBuild({}, ({ read }) => assert.match(read('index.html'),
     /<p class="addr">1156 Budapest, Páskomliget utca 19\.<\/p>\s*<p class="entry">Bejárat a park felől<\/p>/));
@@ -79,7 +94,9 @@ test('prices rendered into HTML', () => withBuild({}, ({ read }) => assert.ok(re
 
 test('assets copied', () => withBuild({}, ({ exists, read }) => {
   assert.ok(exists('assets/fonts/inter-latin-ext-wght-normal.woff2'));
-  assert.ok(exists('assets/img/dog.webp'));
+  assert.ok(exists('assets/img/hero.webp'));
+  assert.ok(exists('assets/img/hero.jpg'));
+  assert.ok(!exists('assets/img/dog.webp'));
   assert.ok(exists('adatkezeles.html'));
   assert.ok(exists('styles.css'));
   assert.ok(exists('js/helpers.js'));

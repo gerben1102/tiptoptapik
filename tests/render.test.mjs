@@ -50,6 +50,26 @@ test('renderPrices: the names from the price poster, with the long-haired detail
   ]);
 });
 
+test('renderPrices: example breeds under each size of the coat-type cards, none on the cat card', () => {
+  const h = renderPrices(seed);
+  const breeds = (group) => [...cardOf(h, group).matchAll(/<span class="pbreed">(.*?)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(breeds('Rövid szőrű'), ['pl. csivava, mopsz', 'pl. beagle, basset hound', 'pl. boxer, labrador']);
+  assert.deepEqual(breeds('Hosszú szőrű'), ['pl. shih-tzu, yorkshire terrier, bolognese', 'pl. cocker spániel, tibeti terrier', 'pl. golden retriever, berni pásztor']);
+  assert.deepEqual(breeds('Trimmelés'), ['pl. törpe schnauzer, westie', 'pl. foxterrier, közép schnauzer', 'pl. airedale terrier, óriás schnauzer']);
+  assert.deepEqual(breeds('Cica'), []);
+  // The examples sit between the size and the price.
+  assert.ok(cardOf(h, 'Rövid szőrű').includes(`<span class="psize">Kis<span class="tw"> testű</span></span><span class="pbreed">pl. csivava, mopsz</span><span class="pamt">`));
+});
+
+test('renderPrices: a group or size from the sheet with no examples shows none', () => {
+  const p = structuredClone(seed);
+  p.sized[0].group = 'Új csoport';
+  p.sizes[2] = 'Óriás testű';
+  const h = renderPrices(p);
+  assert.ok(!cardOf(h, 'Új csoport').includes('pbreed'));
+  assert.equal((cardOf(h, 'Hosszú szőrű').match(/class="pbreed"/g) || []).length, 2);
+});
+
 test('renderPrices: cat items are columns of the cat card, extras a list with their prices', () => {
   const h = renderPrices(seed);
   const cat = cardOf(h, 'Cica');

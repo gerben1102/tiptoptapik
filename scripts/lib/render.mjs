@@ -23,6 +23,13 @@ const NOTE = `Az árak a rendszeresen karbantartott kutyusokra vonatkoznak. Elha
 // Names as on Timi's price poster. The group names in data/prices.json (and in the sheet) stay as they are.
 const LABEL = { 'Rövid szőrű': 'Rövid szőrűek', 'Hosszú szőrű': 'Hosszú szőrűek', Cica: 'Cica kozmetika' };
 const DETAIL = { 'Hosszú szőrű': '(nyírással/ollózással)' };
+// Example breeds under each size, so a visitor can see which price is theirs.
+// Keyed by the group and size names in data/prices.json; a group or size not listed here shows no examples.
+const BREEDS = {
+  'Rövid szőrű': { 'Kis testű': 'csivava, mopsz', 'Közepes testű': 'beagle, basset hound', 'Nagy testű': 'boxer, labrador' },
+  'Hosszú szőrű': { 'Kis testű': 'shih-tzu, yorkshire terrier, bolognese', 'Közepes testű': 'cocker spániel, tibeti terrier', 'Nagy testű': 'golden retriever, berni pásztor' },
+  Trimmelés: { 'Kis testű': 'törpe schnauzer, westie', 'Közepes testű': 'foxterrier, közép schnauzer', 'Nagy testű': 'airedale terrier, óriás schnauzer' },
+};
 // This list group is a compact list of small services; every other group is a card of price columns.
 const EXTRAS = 'Egyéb';
 const PAW = '<svg class="paw" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">'
@@ -36,13 +43,14 @@ function sizeLabel(size) {
   return escapeHtml(first) + (rest.length ? `<span class="tw"> ${escapeHtml(rest.join(' '))}</span>` : '');
 }
 
-// cols: [{ label (HTML), amount, from }]
+// cols: [{ label (HTML), amount, from, breeds (optional text) }]
 function priceCard(group, cols) {
   const name = escapeHtml(LABEL[group] ?? group)
     + (DETAIL[group] ? ` <span class="pdetail">${escapeHtml(DETAIL[group])}</span>` : '');
-  const items = cols.map(({ label, amount, from }) => {
+  const items = cols.map(({ label, amount, from, breeds }) => {
     const { num, unit } = priceParts(amount, from);
     return `<li><span class="psize">${label}</span>`
+      + (breeds ? `<span class="pbreed">pl. ${escapeHtml(breeds)}</span>` : '')
       + `<span class="pamt"><b class="pnum">${escapeHtml(num)}</b> <span class="punit">${escapeHtml(unit)}</span></span></li>`;
   }).join('');
   return `<div class="pcard" data-group="${escapeHtml(group)}"><h3 class="pcap">${PAW}<span>${name}</span></h3>`
@@ -59,7 +67,9 @@ function extrasList(group, items) {
 export function renderPrices({ sizes, sized, lists }) {
   const listed = lists.filter((g) => g.items.length > 0);
   const parts = [
-    ...sized.map((g) => priceCard(g.group, g.prices.map((p, i) => ({ ...p, label: sizeLabel(sizes[i]) })))),
+    ...sized.map((g) => priceCard(g.group, g.prices.map((p, i) => ({
+      ...p, label: sizeLabel(sizes[i]), breeds: BREEDS[g.group]?.[sizes[i]],
+    })))),
     ...listed.filter((g) => g.group !== EXTRAS)
       .map((g) => priceCard(g.group, g.items.map((it) => ({ ...it, label: escapeHtml(it.name) })))),
     ...listed.filter((g) => g.group === EXTRAS).map((g) => extrasList(g.group, g.items)),

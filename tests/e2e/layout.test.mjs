@@ -70,6 +70,45 @@ test('the header shows the whole logo, background included, round and sharp', as
   }
 });
 
+// The hero photo has no frame: on phones it spans the screen width, from tablet width up it reaches the
+// right edge, and on desktop it fills the hero's full height and shows the whole photo (no cropping).
+test('the hero photo runs edge to edge with no frame', async () => {
+  for (const width of [375, 720, 1024, 1280, 1920]) {
+    const { p, context } = await open(width);
+    try {
+      const g = await p.evaluate(async () => {
+        const img = document.querySelector('#kezdo .photo img');
+        await img.decode();
+        const r = img.getBoundingClientRect();
+        const h = document.querySelector('#kezdo').getBoundingClientRect();
+        const t = document.querySelector('#kezdo .ttl').getBoundingClientRect();
+        const cs = getComputedStyle(img);
+        return {
+          left: r.left, right: r.right, top: r.top, bottom: r.bottom, ratio: r.width / r.height,
+          heroTop: h.top, heroBottom: h.bottom, titleRight: t.right, titleBottom: t.bottom,
+          radius: cs.borderRadius, border: cs.borderTopWidth, natural: img.naturalWidth,
+        };
+      });
+      const near = (a, b) => Math.abs(a - b) <= 1;
+      assert.ok(g.natural > 0, `@${width} loaded`);
+      assert.ok(near(g.right, width), `@${width} reaches the right edge: ${g.right}`);
+      assert.equal(g.radius, '0px', `@${width}`);
+      assert.equal(g.border, '0px', `@${width}`);
+      assert.ok(Math.abs(g.ratio - 724 / 1003) < 0.01, `@${width} the whole photo, not cropped: ${g.ratio}`);
+      if (width < 600) assert.ok(near(g.left, 0), `@${width} full width: ${g.left}`);
+      else assert.ok(g.left > width / 3, `@${width} on the right: ${g.left}`);
+      if (width >= 900) {
+        assert.ok(near(g.top, g.heroTop) && near(g.bottom, g.heroBottom), `@${width} full hero height`);
+        assert.ok(g.left > g.titleRight, `@${width} the title stays clear of the photo`);
+      } else {
+        assert.ok(g.top >= g.titleBottom, `@${width} under the title`);
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test('subtitle', async () => assert.ok(await page.isVisible('text=Kutyakozmetika Ottinger Tímeától')));
 
 test('sections in order', async () => assert.deepEqual(
@@ -125,7 +164,7 @@ for (const width of [320, 375]) {
         for (const li of c.querySelectorAll('.pcols li')) {
           const r = li.getBoundingClientRect();
           if (cap.bottom > r.top) out.push(`${c.dataset.group}: caption over the prices`);
-          for (const el of li.querySelectorAll('.pnum, .punit, .psize')) {
+          for (const el of li.querySelectorAll('.pnum, .punit, .psize, .pbreed')) {
             const e = el.getBoundingClientRect();
             if (e.left < r.left - 0.5 || e.right > r.right + 0.5) out.push(`${c.dataset.group}: ${el.textContent} spills out`);
           }

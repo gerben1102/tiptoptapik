@@ -8,6 +8,7 @@
 # szerkeszteni. Ha egy új képet máshová szeretnél, írd be ide az azonosítóját a kívánt helyre
 # (az azonosítót a data/gallery.json fájlban találod, az "id" mezőben).
 
+2026-12-13-munka20  # szürke-fehér shih-tzu rózsaszín háttér előtt
 2026-12-13-munka01  # fekete-fehér kutyus rénszarvas-agancsokkal a hóban
 2026-12-13-munka02  # szürke szakállas kutyus, simogató kézzel
 2026-12-13-munka03  # fehér kutyus mancsos takarón, félrebillentett fejjel
@@ -27,4 +28,3 @@
 2026-12-13-munka17  # fehér kutyus karácsonyfa előtt, piros takarón
 2026-12-13-munka18  # fehér, hegyes fülű kutyus karácsonyfa előtt
 2026-12-13-munka19  # fehér kutyus szürke fülekkel, karácsonyfa előtt
-2026-12-13-munka20  # szürke-fehér shih-tzu rózsaszín háttér előtt

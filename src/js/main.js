@@ -34,7 +34,7 @@ function initMenu() {
 // still under the mouse, with keyboard focus, off screen and with the pause button; a swipe, the
 // wheel or an arrow stops it until HOLD_MS after the last scroll. With reduced motion, or when the
 // photos fit on screen, it is a still strip whose arrows stop at the ends.
-const SPEED = 36; // px per second
+const SPEED = 36; // px per second at the base size; it grows with the page on desktop
 const HOLD_MS = 3000;
 
 function initGallery() {
@@ -61,6 +61,7 @@ function initGallery() {
   }
 
   let period = 0; // px of one round; 0 = no loop
+  let speed = SPEED;
   let pos = 0;
   let last = 0;
   let raf = 0;
@@ -71,7 +72,7 @@ function initGallery() {
   const frame = (t) => {
     const dt = last ? Math.min(t - last, 100) : 0;
     last = t;
-    pos = wrap(pos + (SPEED * dt) / 1000);
+    pos = wrap(pos + (speed * dt) / 1000);
     track.scrollLeft = pos;
     raf = requestAnimationFrame(frame);
   };
@@ -110,6 +111,7 @@ function initGallery() {
     const lastFig = figs[figs.length - 1];
     const round = motionOk ? lastFig.getBoundingClientRect().right - first.getBoundingClientRect().left + gap() : 0;
     period = round > track.clientWidth ? round : 0;
+    speed = SPEED * ((parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16);
     if (period && raf) pos = wrap(track.scrollLeft); // the cards may have changed width
     track.classList.toggle('is-loop', period > 0);
     section.classList.toggle('is-auto', period > 0);

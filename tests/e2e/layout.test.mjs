@@ -54,8 +54,9 @@ for (const w of [375, 720, 1280]) {
 
 test('h1 text', async () => assert.equal((await page.textContent('h1')).replace(/\s+/g, ' ').trim().toUpperCase(), 'TIP-TOP TAPIK'));
 
+// On desktop the whole page is 125% (see the page scale test), so the 56px badge shows at 70px.
 test('the header shows the whole logo, background included, round and sharp', async () => {
-  for (const [width, size] of [[375, 48], [1280, 56]]) {
+  for (const [width, size, density] of [[375, 48, 3], [1280, 70, 2]]) {
     const { p, context } = await open(width);
     try {
       const img = await p.$eval('header .brand img', async (el) => {
@@ -63,7 +64,7 @@ test('the header shows the whole logo, background included, round and sharp', as
         const r = el.getBoundingClientRect();
         return { src: el.getAttribute('src'), w: r.width, h: r.height, natural: el.naturalWidth, radius: getComputedStyle(el).borderRadius };
       });
-      assert.deepEqual({ ...img, natural: img.natural >= 3 * size }, { src: 'assets/img/logo-mark.webp', w: size, h: size, natural: true, radius: '50%' }, `@${width}`);
+      assert.deepEqual({ ...img, natural: img.natural >= density * size }, { src: 'assets/img/logo-mark.webp', w: size, h: size, natural: true, radius: '50%' }, `@${width}`);
     } finally {
       await context.close();
     }
@@ -106,6 +107,30 @@ test('the hero photo runs edge to edge with no frame', async () => {
     } finally {
       await context.close();
     }
+  }
+});
+
+// Desktop shows the page as it looked at 125% browser zoom: every size is in rem and the root size grows from
+// 16px at 900px wide to 20px from 1125px. Phones and tablets keep 16px, so they look as before.
+test('page scale: 100% on phones and tablets, growing to 125% on desktop', async () => {
+  const rootPx = async (width) => {
+    const { p, context } = await open(width);
+    try {
+      return await p.evaluate(() => ({
+        root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+        sub: parseFloat(getComputedStyle(document.querySelector('.sub')).fontSize),
+        cta: document.querySelector('header .cta').getBoundingClientRect().height,
+      }));
+    } finally {
+      await context.close();
+    }
+  };
+  for (const width of [375, 768, 899]) assert.equal((await rootPx(width)).root, 16, `@${width}`);
+  const mid = await rootPx(1000);
+  assert.ok(mid.root > 16 && mid.root < 20, `@1000 in between: ${mid.root}`);
+  for (const width of [1125, 1280, 1920]) {
+    const s = await rootPx(width);
+    assert.deepEqual(s, { root: 20, sub: 21 * 1.25, cta: 44 * 1.25 }, `@${width}`);
   }
 });
 
@@ -265,8 +290,8 @@ test('honeypot is positioned off-screen, not display:none', async () => {
   assert.ok(!hp.displays.includes('none'));
 });
 
-test('gallery cards use the mockup widths (250px phone, 330px desktop), 3:4, next card peeking', async () => {
-  for (const [width, basis] of [[375, 250], [1280, 330]]) {
+test('gallery cards use the mockup widths (250px phone, 330px desktop at 125%), 3:4, next card peeking', async () => {
+  for (const [width, basis] of [[375, 250], [1280, 330 * 1.25]]) {
     const { p, context } = await open(width);
     try {
       const cards = await p.$$eval('#galeria .track picture', (els) => els.slice(0, 2).map((el) => {

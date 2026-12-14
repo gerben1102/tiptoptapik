@@ -259,7 +259,7 @@ test('gallery loop: the previous arrow at the newest photo goes round to the old
   await toggle.click(); // paused, so the start is exact
   await p.evaluate(() => { document.querySelector('#galeria .track').scrollLeft = 0; });
   await p.locator('.arrows button[data-dir="-1"]').click();
-  const step = await p.$eval('#galeria .track figure', (f) => f.getBoundingClientRect().width + 16);
+  const step = await p.$eval('#galeria .track figure', (f) => f.getBoundingClientRect().width + parseFloat(getComputedStyle(f.parentElement).columnGap));
   await p.waitForFunction((s) => Math.abs(document.querySelector('#galeria .track').scrollLeft - 5 * s) < 2, step);
   await toggle.click();
   await p.mouse.move(5, 5);

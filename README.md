@@ -46,6 +46,10 @@ Az e-mailben érkező új képek maguktól a sáv elejére kerülnek, a fájlt e
 
 Az `<id>` az elem `id` mezője, például `2026-12-13-munka01`.
 
+## Méretek és nagyítás
+
+A `src/styles.css` minden mérete `rem`-ben van (1 rem = 16 px), csak az 1–2 pixeles vonalak és a töréspontok maradtak `px`-ben. Asztali gépen a gyökér betűmérete 900 px szélességtől 1125 px-ig fokozatosan 100%-ról 125%-ra nő, így ott az egész oldal úgy néz ki, mint korábban 125%-os böngészőnagyításnál. Telefonon és tableten minden a régi méretű. Az arányt a stíluslap `@media (min-width: 900px)` részében, a `html { font-size: … }` sorban lehet állítani. Új méretet is `rem`-ben adj meg, különben nem nő együtt a többivel (egy teszt figyeli).
+
 ## A nyitókép
 
 A kezdő rész fotója az `assets/img/hero.webp` és tartalékként az `assets/img/hero.jpg` (az eredeti: `assets/source/hero-original.jpg`). Cseréjekor mindkét fájlt cseréld, és ha a kép mérete más, írd át a szélességét és magasságát a `src/template.html` `<img>` sorában és a `src/styles.css` `aspect-ratio` értékében. A teljes kép mindig látszik, a stílus nem vág le belőle.

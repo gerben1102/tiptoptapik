@@ -68,6 +68,18 @@ test('font preloads use crossorigin and hero fonts', () => withBuild({}, ({ read
   }
 }));
 
+// Sizes are in rem so the desktop scale (the root font size) reaches every one. Hairlines of 1-2px stay in px,
+// and so do the media queries and the scale itself, which work on the screen width.
+test('styles.css sizes are in rem, apart from hairlines, media queries and the page scale', () => {
+  const css = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const bad = css.split('\n')
+    .filter((l) => !l.includes('font-size: clamp(100%'))
+    .map((l) => l.replace(/^\s*@media[^{]*/, ''))
+    .flatMap((l) => [...l.matchAll(/(?<![\w.])\d*\.?\d+px/g)].map((m) => m[0]))
+    .filter((v) => parseFloat(v) > 2);
+  assert.deepEqual(bad, []);
+});
+
 test('the hero shows the photo, webp first, at its real size, loaded first, with a description', () => withBuild({}, ({ read }) => {
   const html = read('index.html');
   const hero = html.slice(html.indexOf('<section id="kezdo"'), html.indexOf('</section>', html.indexOf('<section id="kezdo"')));
